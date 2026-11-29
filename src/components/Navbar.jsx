@@ -1,15 +1,23 @@
 import { useState } from "react";
 
-const NAV_ITEMS = [
+const IBU_NAV_ITEMS = [
   { id: "beranda", label: "Beranda" },
   { id: "jadwal", label: "Jadwal" },
   { id: "kunjungan", label: "Kunjungan" },
   { id: "data-balita", label: "Data Balita" },
 ];
 
+const KADER_NAV_ITEMS = [
+  { id: "kader-beranda", label: "Ringkasan" },
+  { id: "kader-jadwal", label: "Kelola Jadwal" },
+  { id: "kader-warga", label: "Warga & Balita" },
+  { id: "kader-catat", label: "Catat Layanan" },
+];
+
 function NavIcon({ id }) {
   switch (id) {
     case "beranda":
+    case "kader-beranda":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 10.5L12 3l9 7.5" />
@@ -17,6 +25,7 @@ function NavIcon({ id }) {
         </svg>
       );
     case "jadwal":
+    case "kader-jadwal":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="17" rx="2" />
@@ -24,6 +33,7 @@ function NavIcon({ id }) {
         </svg>
       );
     case "kunjungan":
+    case "kader-catat":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
@@ -37,6 +47,15 @@ function NavIcon({ id }) {
           <path d="M12 20.5s-7.5-4.7-9.3-9.2C1.4 8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.7 1.3-1.6 3-2.7 5-2.7 3.4 0 5.6 3.5 4.3 6.8-1.8 4.5-9.3 9.2-9.3 9.2z" />
         </svg>
       );
+    case "kader-warga":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
     default:
       return null;
   }
@@ -45,6 +64,9 @@ function NavIcon({ id }) {
 export default function Navbar({ activePage, onNavigate, onLogout, user }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const isKader = user?.role === "kader";
+  const navItems = isKader ? KADER_NAV_ITEMS : IBU_NAV_ITEMS;
+  const homePage = isKader ? "kader-beranda" : "beranda";
   const displayName = user?.name || "Pengguna";
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || "P";
 
@@ -57,22 +79,24 @@ export default function Navbar({ activePage, onNavigate, onLogout, user }) {
     <header className="navbar">
       <div className="navbar-inner">
         <a
-          href="#beranda"
+          href={`#${homePage}`}
           className="brand"
           onClick={(e) => {
             e.preventDefault();
-            handleSelectPage("beranda");
+            handleSelectPage(homePage);
           }}
         >
           <div className="brand-badge">PH</div>
           <div className="brand-text">
             <span className="brand-title">Posyandu Hub</span>
-            <span className="brand-subtitle">RW 03</span>
+            <span className="brand-subtitle">
+              {isKader ? "Panel Kader • RW 03" : "RW 03"}
+            </span>
           </div>
         </a>
 
         <nav className="nav-pills" aria-label="Navigasi utama">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -111,13 +135,15 @@ export default function Navbar({ activePage, onNavigate, onLogout, user }) {
 
             {menuOpen && (
               <div className="profile-dropdown">
-                <button
-                  type="button"
-                  className="dropdown-item"
-                  onClick={() => handleSelectPage("profil")}
-                >
-                  Profil &amp; Data Anak
-                </button>
+                {!isKader && (
+                  <button
+                    type="button"
+                    className="dropdown-item"
+                    onClick={() => handleSelectPage("profil")}
+                  >
+                    Profil &amp; Data Anak
+                  </button>
+                )}
                 <button
                   type="button"
                   className="dropdown-item is-danger"
