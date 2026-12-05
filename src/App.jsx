@@ -54,6 +54,14 @@ const SEED_TODDLERS = [
     tanggal_lahir: "2025-11-10",
     jenis_kelamin: "P",
   },
+  {
+    id_balita: 3,
+    id_ibu: 1,
+    nama_balita: "Adek Nara",
+    nik: "3578000000000003",
+    tanggal_lahir: "2026-02-10",
+    jenis_kelamin: "P",
+  },
 ];
 
 const SEED_SCHEDULES = [
@@ -117,6 +125,18 @@ const SEED_GROWTH = [
     tindakan_layanan: "Timbang, PMT",
     catatan_kader: "Pertumbuhan baik",
   },
+  {
+    id_catatan: 2,
+    id_balita: 3,
+    id_jadwal: 1,
+    status_presensi: "Hadir",
+    berat_badan_kg: "7.9",
+    tinggi_badan_cm: "69.5",
+    target_kbm_gram: 300,
+    status_gizi: "Naik",
+    tindakan_layanan: "Timbang, PMT",
+    catatan_kader: "Aktif dan sehat",
+  },
 ];
 
 function formatDateIndo(isoDate) {
@@ -139,16 +159,42 @@ function getStoredJSON(key, fallback) {
   }
 }
 
+function getInitialSeededList(storageKey, seedItems, flagKey, idField) {
+  const existing = getStoredJSON(storageKey, null);
+  if (!existing) return seedItems;
+  try {
+    if (localStorage.getItem(flagKey)) return existing;
+    const existingIds = new Set(existing.map((item) => item[idField]));
+    const missing = seedItems.filter((item) => !existingIds.has(item[idField]));
+    const merged = missing.length > 0 ? [...existing, ...missing] : existing;
+    localStorage.setItem(storageKey, JSON.stringify(merged));
+    localStorage.setItem(flagKey, "1");
+    return merged;
+  } catch {
+    return existing;
+  }
+}
+
 export default function App() {
   const [users, setUsers] = useState(() => getStoredJSON("posyandu_users", SEED_USERS));
   const [toddlers, setToddlers] = useState(() =>
-    getStoredJSON("posyandu_toddlers", SEED_TODDLERS)
+    getInitialSeededList(
+      "posyandu_toddlers",
+      SEED_TODDLERS,
+      "posyandu_seed_maria_2child_toddlers",
+      "id_balita"
+    )
   );
   const [schedules, setSchedules] = useState(() =>
     getStoredJSON("posyandu_schedules", SEED_SCHEDULES)
   );
   const [growthRecords, setGrowthRecords] = useState(() =>
-    getStoredJSON("posyandu_growth", SEED_GROWTH)
+    getInitialSeededList(
+      "posyandu_growth",
+      SEED_GROWTH,
+      "posyandu_seed_maria_2child_growth",
+      "id_catatan"
+    )
   );
   const [immunizations, setImmunizations] = useState(() =>
     getStoredJSON("posyandu_immunizations", [])
@@ -157,6 +203,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(() =>
     getStoredJSON("posyandu_current_user", null)
   );
+  const [selectedChildId, setSelectedChildId] = useState(null);
   const [page, setPage] = useState(() => {
     if (!currentUser) return "login";
     return currentUser.role === "kader" ? "kader-beranda" : "beranda";
@@ -178,6 +225,7 @@ export default function App() {
     }
 
     setCurrentUser(foundUser);
+    setSelectedChildId(null);
     localStorage.setItem("posyandu_current_user", JSON.stringify(foundUser));
     setPage(foundUser.role === "kader" ? "kader-beranda" : "beranda");
     return { ok: true };
@@ -221,7 +269,28 @@ export default function App() {
     return { ok: true };
   };
 
-const handleAddToddler = (toddlerData) => {
+  const handleUpdateIbu = (idPengguna, { name, no_kontak, no_rt, password }) => {
+    const cleanedPhone = no_kontak.replace(/\s+/g, "").trim();
+    if (users.some((u) => u.id_pengguna !== idPengguna && u.no_kontak === cleanedPhone)) {
+      return { ok: false, error: "Nomor kontak sudah digunakan akun lain." };
+    }
+    const updated = users.map((u) =>
+      u.id_pengguna === idPengguna
+        ? {
+            ...u,
+            name: name.trim(),
+            no_kontak: cleanedPhone,
+            no_rt: no_rt.trim(),
+            ...(password && password.trim() ? { password: password.trim() } : {}),
+          }
+        : u
+    );
+    setUsers(updated);
+    localStorage.setItem("posyandu_users", JSON.stringify(updated));
+    return { ok: true };
+  };
+
+  const handleAddToddler = (toddlerData) => {
     const cleanedNik = (toddlerData.nik || "").trim();
     if (!/^\d{16}$/.test(cleanedNik)) {
       return { ok: false, error: "NIK balita wajib terdiri dari 16 digit angka." };
@@ -237,6 +306,30 @@ const handleAddToddler = (toddlerData) => {
       nik: cleanedNik,
     };
     const updated = [...toddlers, newToddler];
+    setToddlers(updated);
+    localStorage.setItem("posyandu_toddlers", JSON.stringify(updated));
+    return { ok: true };
+  };
+
+  const handleUpdateToddler = (idBalita, toddlerData) => {
+    const cleanedNik = (toddlerData.nik || "").trim();
+    if (!/^\d{16}$/.test(cleanedNik)) {
+      return { ok: false, error: "NIK balita wajib terdiri dari 16 digit angka." };
+    }
+    if (toddlers.some((t) => t.id_balita !== idBalita && t.nik === cleanedNik)) {
+      return { ok: false, error: "NIK balita sudah terdaftar pada balita lain." };
+    }
+
+    const updated = toddlers.map((t) =>
+      t.id_balita === idBalita
+        ? {
+            ...t,
+            ...toddlerData,
+            nama_balita: toddlerData.nama_balita.trim(),
+            nik: cleanedNik,
+          }
+        : t
+    );
     setToddlers(updated);
     localStorage.setItem("posyandu_toddlers", JSON.stringify(updated));
     return { ok: true };
@@ -267,6 +360,14 @@ const handleAddToddler = (toddlerData) => {
     return newId;
   };
 
+  const handleDeleteSchedule = (idJadwal) => {
+    const updated = schedules.filter(
+      (s) => !(s.id_jadwal === idJadwal && s.status_penetapan !== "Dikonfirmasi")
+    );
+    setSchedules(updated);
+    localStorage.setItem("posyandu_schedules", JSON.stringify(updated));
+  };
+
   const handleSaveGrowth = (record) => {
     const exists = growthRecords.some(
       (g) => g.id_jadwal === record.id_jadwal && g.id_balita === record.id_balita
@@ -291,6 +392,7 @@ const handleAddToddler = (toddlerData) => {
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setSelectedChildId(null);
     localStorage.removeItem("posyandu_current_user");
     setPage("login");
   };
@@ -299,15 +401,45 @@ const handleAddToddler = (toddlerData) => {
     case "login":
       return <Login onLogin={handleLogin} />;
     case "jadwal":
-      return <Jadwal user={currentUser} onNavigate={setPage} onLogout={handleLogout} />;
+      return (
+        <Jadwal
+          user={currentUser}
+          schedules={schedules}
+          onNavigate={setPage}
+          onLogout={handleLogout}
+        />
+      );
     case "kunjungan":
-      return <Kunjungan user={currentUser} onNavigate={setPage} onLogout={handleLogout} />;
+      return (
+        <Kunjungan
+          user={currentUser}
+          schedules={schedules}
+          toddlers={toddlers}
+          selectedChildId={selectedChildId}
+          onNavigate={setPage}
+          onLogout={handleLogout}
+        />
+      );
     case "data-balita":
-      return <DataBalita user={currentUser} onNavigate={setPage} onLogout={handleLogout} />;
+      return (
+        <DataBalita
+          user={currentUser}
+          toddlers={toddlers}
+          growthRecords={growthRecords}
+          immunizations={immunizations}
+          selectedChildId={selectedChildId}
+          onSelectChild={setSelectedChildId}
+          onNavigate={setPage}
+          onLogout={handleLogout}
+        />
+      );
     case "profil":
       return (
         <Profil
           user={currentUser}
+          toddlers={toddlers}
+          growthRecords={growthRecords}
+          onSelectChild={setSelectedChildId}
           onUpdateUser={handleUpdateUser}
           onNavigate={setPage}
           onLogout={handleLogout}
@@ -333,6 +465,7 @@ const handleAddToddler = (toddlerData) => {
           schedules={schedules}
           onUpdateSchedule={handleUpdateSchedule}
           onAddSchedule={handleAddSchedule}
+          onDeleteSchedule={handleDeleteSchedule}
           onNavigate={setPage}
           onLogout={handleLogout}
         />
@@ -344,7 +477,9 @@ const handleAddToddler = (toddlerData) => {
           users={users}
           toddlers={toddlers}
           onAddIbu={handleAddIbu}
+          onUpdateIbu={handleUpdateIbu}
           onAddToddler={handleAddToddler}
+          onUpdateToddler={handleUpdateToddler}
           onNavigate={setPage}
           onLogout={handleLogout}
         />
@@ -364,6 +499,16 @@ const handleAddToddler = (toddlerData) => {
         />
       );
     default:
-      return <Beranda user={currentUser} onNavigate={setPage} onLogout={handleLogout} />;
+      return (
+        <Beranda
+          user={currentUser}
+          schedules={schedules}
+          toddlers={toddlers}
+          growthRecords={growthRecords}
+          selectedChildId={selectedChildId}
+          onNavigate={setPage}
+          onLogout={handleLogout}
+        />
+      );
   }
 }
