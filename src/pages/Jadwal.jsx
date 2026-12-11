@@ -406,6 +406,20 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                 </span>
               </div>
 
+              <div className="attendance-rate-box">
+                <div className="attendance-rate-head">
+                  <span>Tingkat Kehadiran Balita</span>
+                  <span>85% (5/6 Sesi)</span>
+                </div>
+                <div className="progress-track" style={{ marginBottom: "7px" }}>
+                  <div className="progress-fill" style={{ width: "85%" }} />
+                </div>
+                <p style={{ fontSize: "11px", color: "#64748b" }}>
+                  Pertahankan kehadiran teratur untuk memantau status gizi &amp; stunting balita
+                  secara akurat.
+                </p>
+              </div>
+
               <div className="history-card-list">
                 {visibleHistory.map((row) => (
                   <div key={row.date} className="history-card-row">
@@ -441,20 +455,6 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                   <span aria-hidden="true">{showAllHistory ? "↑" : "→"}</span>
                 </button>
               )}
-
-              <div className="attendance-rate-box">
-                <div className="attendance-rate-head">
-                  <span>Tingkat Kehadiran Balita</span>
-                  <span>85% (5/6 Sesi)</span>
-                </div>
-                <div className="progress-track" style={{ marginBottom: "7px" }}>
-                  <div className="progress-fill" style={{ width: "85%" }} />
-                </div>
-                <p style={{ fontSize: "11px", color: "#64748b" }}>
-                  Pertahankan kehadiran teratur untuk memantau status gizi &amp; stunting balita
-                  secara akurat.
-                </p>
-              </div>
             </article>
           </div>
         </div>
