@@ -12,6 +12,13 @@
   flex-direction: column;
 }
 
+@media (min-width: 1025px) {
+  .auth-page {
+    zoom: 0.9;
+    min-height: 111.12vh;
+  }
+}
+
 .auth-top-backdrop {
   position: relative;
   width: 100%;
