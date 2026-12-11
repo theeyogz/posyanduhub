@@ -405,8 +405,8 @@ export default function KaderCatat({
                   <tr>
                     <th>NAMA BALITA &amp; NIK</th>
                     <th>PRESENSI</th>
-                    <th>BB / TB</th>
-                    <th>STATUS KMS</th>
+                    <th style={{ whiteSpace: "nowrap" }}>BB / TB</th>
+                    <th style={{ width: "1%", whiteSpace: "nowrap", padding: "11px 8px" }}>STATUS KMS</th>
                     <th>AKSI</th>
                   </tr>
                 </thead>
@@ -447,7 +447,7 @@ export default function KaderCatat({
                               {rec?.status_presensi || "Belum dicatat"}
                             </span>
                           </td>
-                          <td>
+                          <td style={{ whiteSpace: "nowrap" }}>
                             {rec?.berat_badan_kg ? (
                               <div>
                                 <strong>{rec.berat_badan_kg} kg</strong>
@@ -459,7 +459,7 @@ export default function KaderCatat({
                               "-"
                             )}
                           </td>
-                          <td>
+                          <td style={{ width: "1%", whiteSpace: "nowrap", padding: "13px 8px" }}>
                             {rec?.status_gizi && rec.status_gizi !== "-" ? (
                               <span style={{ fontWeight: 700, fontSize: "12px", color: "var(--plum-primary)" }}>
                                 {rec.status_gizi}

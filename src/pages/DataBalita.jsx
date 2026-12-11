@@ -505,8 +505,8 @@ export default function DataBalita({
                   <thead>
                     <tr>
                       <th>TANGGAL / USIA</th>
-                      <th>BB / TB</th>
-                      <th>STATUS KMS</th>
+                      <th style={{ whiteSpace: "nowrap" }}>BB / TB</th>
+                      <th style={{ width: "1%", whiteSpace: "nowrap", padding: "11px 8px" }}>STATUS KMS</th>
                       <th>PMT &amp; SUPLEMEN</th>
                       <th>CATATAN KADER / BIDAN</th>
                     </tr>
@@ -520,8 +520,8 @@ export default function DataBalita({
                             {row.age}
                           </div>
                         </td>
-                        <td className="fw-bold">{row.bbTb}</td>
-                        <td>
+                        <td className="fw-bold" style={{ whiteSpace: "nowrap" }}>{row.bbTb}</td>
+                        <td style={{ width: "1%", whiteSpace: "nowrap", padding: "13px 8px" }}>
                           <span className="status-pill is-naik">&bull; {row.statusLabel}</span>
                         </td>
                         <td>
