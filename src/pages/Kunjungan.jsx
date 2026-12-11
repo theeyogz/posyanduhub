@@ -353,7 +353,7 @@ export default function Kunjungan({
               Jl. Melati Indah No. 12, RW 03
             </strong>
             <p className="card-subtext" style={{ marginBottom: "12px" }}>
-              Parkir motor luas tersedia di sisi timur balai warga. Akses stroller ramah difabel.
+              Parkir motor luas tersedia di sisi timur balai warga.
             </p>
 
             <button
