@@ -167,7 +167,7 @@ export default function KaderBeranda({
           </article>
         </section>
 
-        <section className="jadwal-layout">
+        <section className="jadwal-layout kader-beranda-grid">
           <div className="stack-col">
             {activeSchedule && (
               <article className="card">

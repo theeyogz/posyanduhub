@@ -43,7 +43,6 @@ const SESSION_RECOMMENDATIONS = [
     timeRange: "08.00 - 09.00",
     title: "Imunisasi & Balita Baru",
     desc: "Ditangani langsung dokter puskesmas, antrean lebih lengang sebelum ramai.",
-    capacity: "18 Balita terdaftar",
   },
   {
     id: "santai",
@@ -51,7 +50,6 @@ const SESSION_RECOMMENDATIONS = [
     timeRange: "09.00 - 11.00",
     title: "Penimbangan Rutin & PMT",
     desc: "Cocok untuk balita yang hanya timbang badan, ukur lingkar kepala, dan ambil PMT.",
-    capacity: "32 Balita terdaftar",
   },
 ];
 
@@ -84,7 +82,6 @@ export default function Kunjungan({
   const childOptions = getChildOptionsForUser(toddlers, user);
 
   const [checklist, setChecklist] = useState(INITIAL_CHECKLIST);
-  const [selectedSession, setSelectedSession] = useState("pagi");
 
   const activeChild = resolveActiveChild(childOptions, selectedChildId);
   const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir);
@@ -303,40 +300,19 @@ export default function Kunjungan({
             </div>
 
             <div className="session-2col" style={{ marginBottom: 0 }}>
-              {SESSION_RECOMMENDATIONS.map((opt) => {
-                const isSelected = selectedSession === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`session-select-card ${isSelected ? "is-selected" : ""}`}
-                    onClick={() => setSelectedSession(opt.id)}
-                  >
-                    <div className="session-select-top">
-                      <span className="soft-pill is-slate">{opt.badge}</span>
-                      <span
-                        style={{
-                          width: 14,
-                          height: 14,
-                          borderRadius: "50%",
-                          border: isSelected ? "4px solid var(--plum-primary)" : "2px solid #cbd5e1",
-                          backgroundColor: "#ffffff",
-                        }}
-                      />
-                    </div>
-                    <div className="session-time-lg">
-                      <span>{opt.timeRange}</span>
-                      <span className="session-time-unit">WIB</span>
-                    </div>
-                    <div className="session-card-title">{opt.title}</div>
-                    <p className="session-card-desc">{opt.desc}</p>
-                    <div className="session-cap" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                      <Icon name="users" size={13} />
-                      {opt.capacity}
-                    </div>
-                  </button>
-                );
-              })}
+              {SESSION_RECOMMENDATIONS.map((opt) => (
+                <div key={opt.id} className="session-select-card">
+                  <div className="session-select-top">
+                    <span className="soft-pill is-slate">{opt.badge}</span>
+                  </div>
+                  <div className="session-time-lg">
+                    <span>{opt.timeRange}</span>
+                    <span className="session-time-unit">WIB</span>
+                  </div>
+                  <div className="session-card-title">{opt.title}</div>
+                  <p className="session-card-desc">{opt.desc}</p>
+                </div>
+              ))}
             </div>
           </article>
 

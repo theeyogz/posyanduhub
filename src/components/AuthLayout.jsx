@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "../pages/Auth.css";
 
 const ORANG_TUA_HIGHLIGHTS = [
@@ -38,7 +38,26 @@ export function PosyanduMark({ size = 24 }) {
 
 export default function AuthLayout({ portalMode = "ibu", children }) {
   const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef(null);
   const isKader = portalMode === "kader";
+
+  useEffect(() => {
+    if (!helpOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setHelpOpen(false);
+    };
+    const handleClickOutside = (e) => {
+      if (helpRef.current && !helpRef.current.contains(e.target)) {
+        setHelpOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [helpOpen]);
 
   return (
     <div className="auth-page">
@@ -57,58 +76,44 @@ export default function AuthLayout({ portalMode = "ibu", children }) {
               <span className="auth-help-dot" />
               Butuh bantuan kader? Hubungi RW 03
             </span>
-            <button
-              type="button"
-              className="auth-help-btn"
-              onClick={() => setHelpOpen((prev) => !prev)}
-            >
-              <span>Bantuan</span>
-              <span aria-hidden="true">&rsaquo;</span>
-            </button>
+            <div className="auth-help-wrap" ref={helpRef}>
+              <button
+                type="button"
+                className="auth-help-btn"
+                aria-expanded={helpOpen}
+                onClick={() => setHelpOpen((prev) => !prev)}
+              >
+                <span>Bantuan</span>
+                <span aria-hidden="true">&rsaquo;</span>
+              </button>
+
+              {helpOpen && (
+                <div className="auth-help-hint" role="dialog" aria-label="Bantuan RW 03">
+                  <div className="auth-help-hint-header">
+                    <span className="auth-help-hint-title">
+                      Bantuan RW 03
+                    </span>
+                    <button
+                      type="button"
+                      className="auth-help-hint-close"
+                      aria-label="Tutup bantuan"
+                      onClick={() => setHelpOpen(false)}
+                    >
+                      &times;
+                    </button>
+                  </div>
+                  <p className="auth-help-hint-text">
+                    Hubungi Kader Sie Kesehatan (<strong>Bu Siti: 0812-3456-7890</strong>) atau
+                    kunjungi <strong>Balai Pertemuan RW 03</strong> untuk aktivasi akun.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
       <main className="auth-main">
-        {helpOpen && (
-          <div
-            style={{
-              marginBottom: "14px",
-              padding: "12px 16px",
-              borderRadius: "14px",
-              backgroundColor: "#ffffff",
-              border: "1px solid #e2e8f0",
-              boxShadow: "0 10px 25px rgba(15, 23, 42, 0.08)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "12px",
-              fontSize: "12.5px",
-              color: "#334155",
-            }}
-          >
-            <span>
-              <strong>Layanan Bantuan RW 03:</strong> Hubungi Kader Sie Kesehatan (Bu Siti:{" "}
-              <strong>0812-3456-7890</strong>) atau kunjungi Balai Pertemuan RW 03 untuk aktivasi akun.
-            </span>
-            <button
-              type="button"
-              onClick={() => setHelpOpen(false)}
-              style={{
-                border: "none",
-                background: "#f1f5f9",
-                color: "#475569",
-                padding: "4px 10px",
-                borderRadius: "999px",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              Tutup
-            </button>
-          </div>
-        )}
-
         <div className="auth-card">
           <aside className="auth-banner">
             <div className="auth-banner-top">
@@ -164,15 +169,6 @@ export default function AuthLayout({ portalMode = "ibu", children }) {
                 )}
               </div>
             </div>
-
-            {!isKader && (
-              <div className="auth-banner-footnote">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z" />
-                </svg>
-                <span>Terintegrasi Layanan Posyandu Balita &amp; KMS Digital</span>
-              </div>
-            )}
           </aside>
 
           <section className="auth-form-section">

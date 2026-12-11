@@ -8,7 +8,6 @@ export default function Login({ onLogin }) {
     password: "",
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [forgotMsg, setForgotMsg] = useState(false);
   const [error, setError] = useState("");
 
@@ -37,12 +36,6 @@ export default function Login({ onLogin }) {
   return (
     <AuthLayout portalMode={portalMode}>
       <div className="auth-portal-row">
-        {isKader ? (
-          <span className="auth-access-pill">Portal Petugas RW 03</span>
-        ) : (
-          <span className="auth-access-pill">Akses Khusus Orang Tua</span>
-        )}
-
         <div className="auth-mode-switch" role="tablist" aria-label="Pilih portal masuk">
           <button
             type="button"
@@ -63,16 +56,13 @@ export default function Login({ onLogin }) {
             Kader
           </button>
         </div>
-      </div>
 
-      {isKader && (
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "6px" }}>
-          <span className="auth-status-live">
-            <span className="auth-status-live-dot" />
-            Server Aktif
-          </span>
-        </div>
-      )}
+        {isKader ? (
+          <span className="auth-access-pill">Portal Petugas RW 03</span>
+        ) : (
+          <span className="auth-access-pill">Akses Khusus Orang Tua</span>
+        )}
+      </div>
 
       <div className="auth-header">
         <h2>{isKader ? "Masuk Panel Kader" : "Masuk ke Posyandu Hub"}</h2>
@@ -167,17 +157,6 @@ export default function Login({ onLogin }) {
             </button>
           </div>
         </div>
-
-        {isKader && (
-          <label className="auth-remember-row">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-            />
-            <span>Ingat sesi saya di tablet/perangkat ini</span>
-          </label>
-        )}
 
         {forgotMsg && (
           <div className="auth-info-notice">

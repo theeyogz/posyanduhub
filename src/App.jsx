@@ -416,6 +416,7 @@ export default function App() {
           schedules={schedules}
           toddlers={toddlers}
           selectedChildId={selectedChildId}
+          onSelectChild={setSelectedChildId}
           onNavigate={setPage}
           onLogout={handleLogout}
         />
@@ -506,6 +507,7 @@ export default function App() {
           toddlers={toddlers}
           growthRecords={growthRecords}
           selectedChildId={selectedChildId}
+          onSelectChild={setSelectedChildId}
           onNavigate={setPage}
           onLogout={handleLogout}
         />

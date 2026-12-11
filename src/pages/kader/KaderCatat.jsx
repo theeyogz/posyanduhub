@@ -153,6 +153,7 @@ export default function KaderCatat({
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState("semua");
   const [savedNotice, setSavedNotice] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
 
   const [openPanels, setOpenPanels] = useState({
     input: true,
@@ -212,6 +213,8 @@ export default function KaderCatat({
   const handleSelectToddler = (toddlerId) => {
     setSelectedToddlerId(toddlerId);
     syncGrowthForm(selectedScheduleId, toddlerId);
+    setIsEditing(true);
+    setOpenPanels((prev) => ({ ...prev, input: true, tumbuh: true }));
   };
 
   const togglePanel = (key) => {
@@ -277,6 +280,7 @@ export default function KaderCatat({
     }
 
     setSavedNotice("Catatan layanan tersimpan.");
+    setIsEditing(false);
     setTimeout(() => setSavedNotice(""), 2500);
   };
 
@@ -328,155 +332,183 @@ export default function KaderCatat({
           </select>
         </article>
 
-        <div className="kader-cat-layout">
-          <div className="stack-col">
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>Daftar Kehadiran &amp; Antrean Penimbangan</h2>
-                  <p className="card-subtext">
-                    Pilih nama balita atau cari berdasarkan NIK untuk memulai entry data.
-                  </p>
-                </div>
-                <span className="soft-pill is-plum">{countAll} Terdaftar</span>
+        {!isEditing ? (
+          <article className="card">
+            <div className="card-header">
+              <div>
+                <h2>Daftar Kehadiran &amp; Antrean Penimbangan</h2>
+                <p className="card-subtext">
+                  Pilih nama balita atau cari berdasarkan NIK untuk memulai entry data.
+                </p>
               </div>
-
-              <div className="form-field">
-                <label htmlFor="cat-search">Pencarian</label>
-                <input
-                  id="cat-search"
-                  type="text"
-                  className="text-input"
-                  placeholder="Cari nama balita atau NIK..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-
-              <div className="filter-pills-row">
-                <button
-                  type="button"
-                  className={`filter-pill-btn ${filterTab === "semua" ? "is-active" : ""}`}
-                  onClick={() => setFilterTab("semua")}
-                >
-                  Semua ({countAll})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-pill-btn ${filterTab === "belum" ? "is-active" : ""}`}
-                  onClick={() => setFilterTab("belum")}
-                >
-                  Belum Dicatat ({countUnrecorded})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-pill-btn ${filterTab === "sudah" ? "is-active" : ""}`}
-                  onClick={() => setFilterTab("sudah")}
-                >
-                  Sudah Dicatat ({countRecorded})
-                </button>
-              </div>
-
-              <p className="card-subtext" style={{ marginBottom: "10px", fontSize: "12px" }}>
-                Menampilkan {filteredToddlers.length} dari {countAll} balita
-              </p>
-
-              <div className="table-responsive">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>NAMA BALITA &amp; NIK</th>
-                      <th>PRESENSI</th>
-                      <th>BB / TB</th>
-                      <th>STATUS KMS</th>
-                      <th>AKSI</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredToddlers.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} style={{ padding: "14px 0" }}>
-                          <div className="empty-table-state">
-                            <strong>Tidak ada data balita yang sesuai</strong>
-                            <p>Pilih status lain atau ubah pencarian untuk melihat antrean balita.</p>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredToddlers.map((child) => {
-                        const rec = getRecordForChild(child.id_balita);
-                        const isSelected = child.id_balita === Number(selectedToddlerId);
-                        const age = calculateAgeMonths(
-                          child.tanggal_lahir,
-                          activeSchedule?.tanggal_kegiatan || "2026-10-15"
-                        );
-                        return (
-                          <tr key={child.id_balita} className={isSelected ? "is-selected-row" : ""}>
-                            <td>
-                              <div className="fw-bold">{child.nama_balita}</div>
-                              <div style={{ fontSize: "11px", color: "#64748b" }}>
-                                NIK {child.nik || "-"} &bull; {child.jenis_kelamin} &bull; {age} bln
-                              </div>
-                            </td>
-                            <td>
-                              <span
-                                style={{
-                                  fontWeight: 700,
-                                  fontSize: "12px",
-                                  color: rec?.status_presensi === "Hadir" ? "var(--plum-primary)" : "#64748b",
-                                }}
-                              >
-                                {rec?.status_presensi || "Belum dicatat"}
-                              </span>
-                            </td>
-                            <td>
-                              {rec?.berat_badan_kg ? (
-                                <div>
-                                  <strong>{rec.berat_badan_kg} kg</strong>
-                                  <div style={{ fontSize: "11px", color: "#64748b" }}>
-                                    {rec.tinggi_badan_cm || "-"} cm
-                                  </div>
-                                </div>
-                              ) : (
-                                "-"
-                              )}
-                            </td>
-                            <td>
-                              {rec?.status_gizi && rec.status_gizi !== "-" ? (
-                                <span style={{ fontWeight: 700, fontSize: "12px", color: "var(--plum-primary)" }}>
-                                  {rec.status_gizi}
-                                </span>
-                              ) : (
-                                "-"
-                              )}
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                className={rec ? "btn-outline btn-sm" : "btn-primary btn-sm"}
-                                onClick={() => handleSelectToddler(child.id_balita)}
-                              >
-                                {rec ? "Ubah" : "Catat"}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </article>
-          </div>
-
-          <form className="stack-col" style={{ gap: "14px" }} onSubmit={handleSubmitAll}>
-            <div className="selected-child-banner">
-              <h3>{activeToddler?.nama_balita || "Pilih Balita"}</h3>
-              <p>
-                NIK {activeToddler?.nik || "-"} &bull; Usia {autoEval.ageMonths} bulan
-              </p>
-              <span>Ibu / Wali: {activeToddler?.id_ibu === 2 ? "Ibu Siti" : "Ibu Maria"}</span>
+              <span className="soft-pill is-plum">{countAll} Terdaftar</span>
             </div>
+
+            {savedNotice && (
+              <p
+                className="save-toast"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  marginBottom: "14px",
+                }}
+              >
+                <Icon name="check" size={14} />
+                {savedNotice}
+              </p>
+            )}
+
+            <div className="form-field">
+              <label htmlFor="cat-search">Pencarian</label>
+              <input
+                id="cat-search"
+                type="text"
+                className="text-input"
+                placeholder="Cari nama balita atau NIK..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <div className="filter-pills-row">
+              <button
+                type="button"
+                className={`filter-pill-btn ${filterTab === "semua" ? "is-active" : ""}`}
+                onClick={() => setFilterTab("semua")}
+              >
+                Semua ({countAll})
+              </button>
+              <button
+                type="button"
+                className={`filter-pill-btn ${filterTab === "belum" ? "is-active" : ""}`}
+                onClick={() => setFilterTab("belum")}
+              >
+                Belum Dicatat ({countUnrecorded})
+              </button>
+              <button
+                type="button"
+                className={`filter-pill-btn ${filterTab === "sudah" ? "is-active" : ""}`}
+                onClick={() => setFilterTab("sudah")}
+              >
+                Sudah Dicatat ({countRecorded})
+              </button>
+            </div>
+
+            <p className="card-subtext" style={{ marginBottom: "10px", fontSize: "12px" }}>
+              Menampilkan {filteredToddlers.length} dari {countAll} balita
+            </p>
+
+            <div className="table-responsive">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>NAMA BALITA &amp; NIK</th>
+                    <th>PRESENSI</th>
+                    <th>BB / TB</th>
+                    <th>STATUS KMS</th>
+                    <th>AKSI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredToddlers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ padding: "14px 0" }}>
+                        <div className="empty-table-state">
+                          <strong>Tidak ada data balita yang sesuai</strong>
+                          <p>Pilih status lain atau ubah pencarian untuk melihat antrean balita.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredToddlers.map((child) => {
+                      const rec = getRecordForChild(child.id_balita);
+                      const isSelected = isEditing && child.id_balita === Number(selectedToddlerId);
+                      const age = calculateAgeMonths(
+                        child.tanggal_lahir,
+                        activeSchedule?.tanggal_kegiatan || "2026-10-15"
+                      );
+                      return (
+                        <tr key={child.id_balita} className={isSelected ? "is-selected-row" : ""}>
+                          <td>
+                            <div className="fw-bold">{child.nama_balita}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>
+                              NIK {child.nik || "-"} &bull; {child.jenis_kelamin} &bull; {age} bln
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              style={{
+                                fontWeight: 700,
+                                fontSize: "12px",
+                                color: rec?.status_presensi === "Hadir" ? "var(--plum-primary)" : "#64748b",
+                              }}
+                            >
+                              {rec?.status_presensi || "Belum dicatat"}
+                            </span>
+                          </td>
+                          <td>
+                            {rec?.berat_badan_kg ? (
+                              <div>
+                                <strong>{rec.berat_badan_kg} kg</strong>
+                                <div style={{ fontSize: "11px", color: "#64748b" }}>
+                                  {rec.tinggi_badan_cm || "-"} cm
+                                </div>
+                              </div>
+                            ) : (
+                              "-"
+                            )}
+                          </td>
+                          <td>
+                            {rec?.status_gizi && rec.status_gizi !== "-" ? (
+                              <span style={{ fontWeight: 700, fontSize: "12px", color: "var(--plum-primary)" }}>
+                                {rec.status_gizi}
+                              </span>
+                            ) : (
+                              "-"
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className={rec ? "btn-outline btn-sm" : "btn-primary btn-sm"}
+                              onClick={() => handleSelectToddler(child.id_balita)}
+                            >
+                              {rec ? "Ubah" : "Catat"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </article>
+        ) : (
+          <article className="card">
+            <nav className="kader-breadcrumb" aria-label="Breadcrumb Catatan Layanan">
+              <button
+                type="button"
+                className="kader-breadcrumb-link"
+                onClick={() => setIsEditing(false)}
+              >
+                Daftar Kehadiran
+              </button>
+              <span className="kader-breadcrumb-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="kader-breadcrumb-current">Catatan Layanan</span>
+            </nav>
+
+            <form className="stack-col" style={{ gap: "14px" }} onSubmit={handleSubmitAll}>
+              <div className="selected-child-banner">
+                <h3>{activeToddler?.nama_balita || "Pilih Balita"}</h3>
+                <p>
+                  NIK {activeToddler?.nik || "-"} &bull; Usia {autoEval.ageMonths} bulan
+                </p>
+                <span>Ibu / Wali: {activeToddler?.id_ibu === 2 ? "Ibu Siti" : "Ibu Maria"}</span>
+              </div>
 
             <div className="accordion-card">
               <button
@@ -739,18 +771,21 @@ export default function KaderCatat({
               )}
             </div>
 
-            {savedNotice && (
-              <p className="save-toast" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                <Icon name="check" size={14} />
-                {savedNotice}
-              </p>
-            )}
-
-            <button type="submit" className="btn-primary btn-full">
-              Simpan Catatan Layanan
-            </button>
-          </form>
-        </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => setIsEditing(false)}
+                >
+                  Kembali
+                </button>
+                <button type="submit" className="btn-primary" style={{ flex: 1 }}>
+                  Simpan Catatan Layanan
+                </button>
+              </div>
+            </form>
+          </article>
+        )}
       </main>
 
       <AppFooter variant="kader" />

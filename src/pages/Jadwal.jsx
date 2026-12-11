@@ -87,12 +87,18 @@ const HISTORY_LIST = [
   { date: "Selasa, 29 Sep 2026", note: "Tidak Hadir (Sakit / Izin)", status: "Absen", attended: false },
   { date: "Kamis, 20 Agu 2026", note: "Penimbangan & Campak", status: "Hadir", attended: true },
   { date: "Sabtu, 18 Jul 2026", note: "Vitamin A & Polio", status: "Hadir", attended: true },
+  { date: "Kamis, 18 Jun 2026", note: "Penimbangan & DPT-HB-Hib", status: "Hadir", attended: true },
+  { date: "Selasa, 19 Mei 2026", note: "Penimbangan & Konseling MPASI", status: "Hadir", attended: true },
+  { date: "Kamis, 16 Apr 2026", note: "Penimbangan & Vitamin A", status: "Hadir", attended: true },
 ];
 
 export default function Jadwal({ user, onNavigate, onLogout }) {
   const [monthIdx, setMonthIdx] = useState(1);
   const [selectedKey, setSelectedKey] = useState("2026-10-15");
   const [calSaved, setCalSaved] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
+
+  const visibleHistory = showAllHistory ? HISTORY_LIST : HISTORY_LIST.slice(0, 4);
 
   const currentMonth = MONTHS_DATA[monthIdx];
   const activeDetail = SCHEDULE_DETAILS[selectedKey] || {
@@ -152,7 +158,7 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
       </HeroHeader>
 
       <main className="main-container">
-        <div className="jadwal-layout">
+        <div className="jadwal-layout jadwal-page-layout">
           <div className="stack-col">
             <article className="card">
               <div className="card-header">
@@ -401,7 +407,7 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
               </div>
 
               <div className="history-card-list">
-                {HISTORY_LIST.map((row) => (
+                {visibleHistory.map((row) => (
                   <div key={row.date} className="history-card-row">
                     <div>
                       <strong>{row.date}</strong>
@@ -419,6 +425,22 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                   </div>
                 ))}
               </div>
+
+              {HISTORY_LIST.length > 4 && (
+                <button
+                  type="button"
+                  className="card-footer-link"
+                  style={{ width: "100%", marginTop: 0, cursor: "pointer" }}
+                  onClick={() => setShowAllHistory((prev) => !prev)}
+                >
+                  <span>
+                    {showAllHistory
+                      ? "Tampilkan Lebih Sedikit"
+                      : `Lihat Selengkapnya (${HISTORY_LIST.length - 4} lainnya)`}
+                  </span>
+                  <span aria-hidden="true">{showAllHistory ? "↑" : "→"}</span>
+                </button>
+              )}
 
               <div className="attendance-rate-box">
                 <div className="attendance-rate-head">

@@ -21,7 +21,9 @@ export default function KaderJadwal({
   onNavigate,
   onLogout,
 }) {
+  const [activeTab, setActiveTab] = useState("jadwal");
   const [selectedId, setSelectedId] = useState(schedules[0]?.id_jadwal || null);
+
   const [newSchedule, setNewSchedule] = useState({
     nama_kegiatan: "",
     tanggal_kegiatan: "",
@@ -40,6 +42,7 @@ export default function KaderJadwal({
   });
 
   const activeSchedule = schedules.find((s) => s.id_jadwal === selectedId) || schedules[0];
+  const sessionCount = (activeSchedule?.sesi || []).length;
 
   const handleToggleConfirm = (schedule) => {
     const nextStatus =
@@ -116,28 +119,65 @@ export default function KaderJadwal({
 
       <main className="main-container">
         <div className="stack-col">
-          <div className="jadwal-layout kader-jadwal-top">
-            {activeSchedule ? (
+          <div className="warga-topbar" style={{ marginBottom: "0" }}>
+            <div className="tab-bar" role="tablist" aria-label="Menu Kelola Jadwal Posyandu">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "jadwal"}
+                className={`tab-btn ${activeTab === "jadwal" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("jadwal")}
+              >
+                <span>Daftar Jadwal Posyandu</span>
+                <span className="tab-count-badge">{schedules.length}</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "sesi"}
+                className={`tab-btn ${activeTab === "sesi" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("sesi")}
+              >
+                <span>Rekomendasi Sesi</span>
+                <span className="tab-count-badge">{sessionCount}</span>
+              </button>
+            </div>
+          </div>
+
+          {activeTab === "jadwal" ? (
+            <div className="jadwal-layout kader-jadwal-top">
               <article className="card">
-                <div className="card-header-stack">
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    <h2>Rekomendasi sesi</h2>
-                    <span className="soft-pill is-plum">&bull; {activeSchedule.nama_kegiatan}</span>
+                <div className="card-header">
+                  <div>
+                    <h2>Daftar Jadwal Posyandu</h2>
+                    <p className="card-subtext">
+                      Sinkronisasi status penetapan untuk portal warga RW 03
+                    </p>
                   </div>
                 </div>
 
-                <div className="session-info-list" style={{ marginBottom: "16px" }}>
-                  {(activeSchedule.sesi || []).length === 0 ? (
-                    <div className="empty-table-state">
-                      <strong>Belum ada sesi rekomendasi</strong>
-                      <p>Tambahkan rekomendasi jam kedatangan menggunakan formulir di bawah.</p>
-                    </div>
-                  ) : (
-                    activeSchedule.sesi.map((sesi, idx) => (
-                      <div key={sesi.id_sesi} className="session-info-card">
-                        <div className="session-info-left">
-                          <div className="session-round-icon">
-                            <Icon name={idx === 0 ? "syringe" : "scale"} size={15} />
+                <div className="kader-schedule-list">
+                  {schedules.map((sch) => {
+                    const isConfirmed = sch.status_penetapan === "Dikonfirmasi";
+                    const isSelected = activeSchedule?.id_jadwal === sch.id_jadwal;
+                    const { month, day } = getBadgeParts(sch.tanggal_kegiatan);
+
+                    return (
+                      <div
+                        key={sch.id_jadwal}
+                        className={`kader-schedule-row is-stacked ${!isConfirmed ? "is-template" : ""} ${
+                          isSelected ? "is-active-item" : ""
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          className="kader-schedule-select"
+                          onClick={() => setSelectedId(sch.id_jadwal)}
+                        >
+                          <div className={`mini-date-badge ${isConfirmed ? "is-plum" : "is-yellow"}`}>
+                            <span className="mini-month">{month}</span>
+                            <span className="mini-day">{day}</span>
                           </div>
                           <div>
                             <div
@@ -149,32 +189,288 @@ export default function KaderJadwal({
                                 marginBottom: "3px",
                               }}
                             >
-                              <strong style={{ fontSize: "13.5px" }}>
-                                {sesi.jam_mulai} - {sesi.jam_selesai} WIB
+                              <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>
+                                {sch.nama_kegiatan}
                               </strong>
-                              <span className="soft-pill is-plum">
-                                Sesi {idx + 1} &bull; {sesi.nama_sesi}
+                              <span className={`soft-pill ${isConfirmed ? "is-plum" : "is-yellow"}`}>
+                                &bull; {isConfirmed ? "Fix Ungu" : "Prediksi Kuning"}
                               </span>
                             </div>
-                            <p style={{ fontSize: "12px", color: "#64748b" }}>{sesi.deskripsi}</p>
+                            <div
+                              style={{
+                                fontSize: "12px",
+                                color: "#64748b",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "2px",
+                              }}
+                            >
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                <Icon name="clock" size={12} />
+                                {sch.tanggal_label} &bull; {sch.waktu_mulai} - {sch.waktu_selesai} WIB
+                              </span>
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                <Icon name="pin" size={12} />
+                                {sch.nama_lokasi}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          className="text-danger-btn"
-                          onClick={() => handleDeleteSession(sesi.id_sesi)}
-                        >
-                          Hapus
                         </button>
+
+                        <div className="kader-schedule-actions">
+                          <button
+                            type="button"
+                            className={isConfirmed ? "btn-outline btn-sm" : "btn-primary btn-sm"}
+                            onClick={() => handleToggleConfirm(sch)}
+                          >
+                            {isConfirmed ? "Kembalikan ke Prediksi" : "Konfirmasi Fix"}
+                          </button>
+                          {!isConfirmed && (
+                            <button
+                              type="button"
+                              className="text-danger-btn"
+                              style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
+                              onClick={() => handleDeletePrediction(sch)}
+                              title="Hapus jadwal prediksi"
+                            >
+                              <Icon name="trash" size={14} />
+                              <span>Hapus</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    ))
-                  )}
+                    );
+                  })}
+                </div>
+              </article>
+
+              <article className="card">
+                <div style={{ marginBottom: "10px" }}>
+                  <span className="card-title-icon">
+                    <Icon name="calendar" size={16} />
+                  </span>
+                </div>
+                <div className="card-header-stack">
+                  <h2>Tambah Jadwal / Prediksi Baru</h2>
+                  <p>
+                    Siapkan template bulanan untuk bulan-bulan berikutnya agar warga dapat
+                    merencanakan kunjungan.
+                  </p>
+                </div>
+
+                <form
+                  className="profil-form"
+                  style={{ marginBottom: "16px" }}
+                  onSubmit={handleCreateSchedule}
+                >
+                  <div className="form-field">
+                    <label htmlFor="sch-name">Nama kegiatan</label>
+                    <input
+                      id="sch-name"
+                      type="text"
+                      className="text-input"
+                      placeholder="Contoh: Posyandu Rutin Januari 2027"
+                      value={newSchedule.nama_kegiatan}
+                      onChange={(e) =>
+                        setNewSchedule({ ...newSchedule, nama_kegiatan: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="sch-date">Tanggal kegiatan</label>
+                    <input
+                      id="sch-date"
+                      type="date"
+                      className="text-input"
+                      value={newSchedule.tanggal_kegiatan}
+                      onChange={(e) =>
+                        setNewSchedule({ ...newSchedule, tanggal_kegiatan: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="form-grid-2">
+                    <div className="form-field">
+                      <label htmlFor="sch-start">Waktu mulai</label>
+                      <input
+                        id="sch-start"
+                        type="time"
+                        className="text-input"
+                        value={newSchedule.waktu_mulai}
+                        onChange={(e) =>
+                          setNewSchedule({ ...newSchedule, waktu_mulai: e.target.value })
+                        }
+                        required
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="sch-end">Waktu selesai</label>
+                      <input
+                        id="sch-end"
+                        type="time"
+                        className="text-input"
+                        value={newSchedule.waktu_selesai}
+                        onChange={(e) =>
+                          setNewSchedule({ ...newSchedule, waktu_selesai: e.target.value })
+                        }
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="sch-loc">Lokasi</label>
+                    <select
+                      id="sch-loc"
+                      className="select-input"
+                      value={newSchedule.nama_lokasi}
+                      onChange={(e) =>
+                        setNewSchedule({ ...newSchedule, nama_lokasi: e.target.value })
+                      }
+                    >
+                      <option value="Balai Pertemuan RW 03">Balai Pertemuan RW 03</option>
+                      <option value="Balai RW 03">Balai RW 03</option>
+                      <option value="Posyandu Melati RW 03">Posyandu Melati RW 03</option>
+                    </select>
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="sch-status">Status penetapan</label>
+                    <select
+                      id="sch-status"
+                      className="select-input"
+                      value={newSchedule.status_penetapan}
+                      onChange={(e) =>
+                        setNewSchedule({ ...newSchedule, status_penetapan: e.target.value })
+                      }
+                    >
+                      <option value="Belum Dipastikan">Prediksi Bulanan (Kuning)</option>
+                      <option value="Dikonfirmasi">Sudah Dikonfirmasi / Fix (Ungu)</option>
+                    </select>
+                    <span style={{ fontSize: "11px", color: "#64748b" }}>
+                      Jadwal bertanda kuning masih estimasi, sedangkan ungu otomatis memunculkan
+                      tiket antrean ibu.
+                    </span>
+                  </div>
+
+                  <button type="submit" className="btn-primary btn-full">
+                    <Icon name="check" size={15} />
+                    <span>Simpan Jadwal</span>
+                  </button>
+                </form>
+
+                <div className="kader-note-box">
+                  <span className="kader-note-icon">
+                    <Icon name="bulb" size={15} />
+                  </span>
+                  <p>
+                    <strong>Catatan Kader:</strong> Konfirmasi jadwal fix disarankan H-7 sebelum
+                    hari pelaksanaan agar para ibu memiliki waktu persiapan buku KIA.
+                  </p>
+                </div>
+              </article>
+            </div>
+          ) : (
+            <div className="jadwal-layout kader-jadwal-top">
+              {activeSchedule ? (
+                <article className="card">
+                  <div className="card-header" style={{ alignItems: "flex-start" }}>
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "10px",
+                          flexWrap: "wrap",
+                          marginBottom: "4px",
+                        }}
+                      >
+                        <h2>Rekomendasi sesi</h2>
+                      </div>
+                      <p className="card-subtext">
+                        Ditampilkan sebagai panduan informasi (read-only) di halaman ibu balita agar
+                        tidak menumpuk.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="session-info-list">
+                    {(activeSchedule.sesi || []).length === 0 ? (
+                      <div className="empty-table-state">
+                        <strong>Belum ada sesi rekomendasi</strong>
+                        <p>
+                          Tambahkan rekomendasi jam kedatangan menggunakan formulir di sebelah kanan.
+                        </p>
+                      </div>
+                    ) : (
+                      activeSchedule.sesi.map((sesi, idx) => (
+                        <div key={sesi.id_sesi} className="session-info-card">
+                          <div className="session-info-left">
+                            <div className="session-round-icon">
+                              <Icon name={idx === 0 ? "syringe" : "scale"} size={15} />
+                            </div>
+                            <div>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "8px",
+                                  flexWrap: "wrap",
+                                  marginBottom: "3px",
+                                }}
+                              >
+                                <strong style={{ fontSize: "13.5px" }}>
+                                  {sesi.jam_mulai} - {sesi.jam_selesai} WIB
+                                </strong>
+                                <span className="soft-pill is-plum">
+                                  Sesi {idx + 1} &bull; {sesi.nama_sesi}
+                                </span>
+                              </div>
+                              <p style={{ fontSize: "12px", color: "#64748b" }}>{sesi.deskripsi}</p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            className="text-danger-btn"
+                            onClick={() => handleDeleteSession(sesi.id_sesi)}
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </article>
+              ) : (
+                <article className="card">
+                  <div className="empty-table-state" style={{ margin: "auto 0" }}>
+                    <strong>Belum ada jadwal dipilih</strong>
+                    <p>Tambahkan jadwal Posyandu terlebih dahulu untuk mengatur rekomendasi sesi.</p>
+                  </div>
+                </article>
+              )}
+
+              <article className="card">
+                <div style={{ marginBottom: "10px" }}>
+                  <span className="card-title-icon">
+                    <Icon name="calendar" size={16} />
+                  </span>
+                </div>
+                <div className="card-header-stack">
+                  <h2>Tambah Rekomendasi Sesi</h2>
+                  <p>
+                    Siapkan template bulanan untuk bulan-bulan berikutnya agar warga dapat
+                    merencanakan kunjungan.
+                  </p>
                 </div>
 
                 <form
                   className="profil-form card-blush"
-                  style={{ padding: "18px", borderRadius: "16px", marginTop: "auto" }}
+                  style={{ padding: "18px", borderRadius: "16px", border: "1px solid #f2dce9" }}
                   onSubmit={handleAddSession}
                 >
                   <div className="form-grid-2">
@@ -234,234 +530,13 @@ export default function KaderJadwal({
 
                   <div>
                     <button type="submit" className="btn-primary btn-sm">
-                      <Icon name="plus" size={14} />
-                      <span>Tambah Sesi Rekomendasi</span>
+                      <span>Simpan Sesi Rekomendasi</span>
                     </button>
                   </div>
                 </form>
               </article>
-            ) : (
-              <article className="card">
-                <div className="empty-table-state" style={{ margin: "auto 0" }}>
-                  <strong>Belum ada jadwal dipilih</strong>
-                  <p>Tambahkan jadwal Posyandu terlebih dahulu untuk mengatur rekomendasi sesi.</p>
-                </div>
-              </article>
-            )}
-
-            <article className="card">
-              <div style={{ marginBottom: "10px" }}>
-                <span className="card-title-icon">
-                  <Icon name="calendar" size={16} />
-                </span>
-              </div>
-              <div className="card-header-stack">
-                <h2>Tambah jadwal / prediksi baru</h2>
-                <p>
-                  Siapkan template bulanan untuk bulan-bulan berikutnya agar warga dapat merencanakan
-                  kunjungan.
-                </p>
-              </div>
-
-              <form
-                className="profil-form"
-                style={{ marginBottom: "16px" }}
-                onSubmit={handleCreateSchedule}
-              >
-                <div className="form-field">
-                  <label htmlFor="sch-name">Nama kegiatan</label>
-                  <input
-                    id="sch-name"
-                    type="text"
-                    className="text-input"
-                    placeholder="Contoh: Posyandu Rutin Januari 2027"
-                    value={newSchedule.nama_kegiatan}
-                    onChange={(e) =>
-                      setNewSchedule({ ...newSchedule, nama_kegiatan: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="sch-date">Tanggal kegiatan</label>
-                  <input
-                    id="sch-date"
-                    type="date"
-                    className="text-input"
-                    value={newSchedule.tanggal_kegiatan}
-                    onChange={(e) =>
-                      setNewSchedule({ ...newSchedule, tanggal_kegiatan: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-
-                <div className="form-grid-2">
-                  <div className="form-field">
-                    <label htmlFor="sch-start">Waktu mulai</label>
-                    <input
-                      id="sch-start"
-                      type="time"
-                      className="text-input"
-                      value={newSchedule.waktu_mulai}
-                      onChange={(e) =>
-                        setNewSchedule({ ...newSchedule, waktu_mulai: e.target.value })
-                      }
-                      required
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="sch-end">Waktu selesai</label>
-                    <input
-                      id="sch-end"
-                      type="time"
-                      className="text-input"
-                      value={newSchedule.waktu_selesai}
-                      onChange={(e) =>
-                        setNewSchedule({ ...newSchedule, waktu_selesai: e.target.value })
-                      }
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="sch-loc">Lokasi</label>
-                  <input
-                    id="sch-loc"
-                    type="text"
-                    className="text-input"
-                    value={newSchedule.nama_lokasi}
-                    onChange={(e) => setNewSchedule({ ...newSchedule, nama_lokasi: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="sch-status">Status penetapan</label>
-                  <select
-                    id="sch-status"
-                    className="select-input"
-                    value={newSchedule.status_penetapan}
-                    onChange={(e) =>
-                      setNewSchedule({ ...newSchedule, status_penetapan: e.target.value })
-                    }
-                  >
-                    <option value="Belum Dipastikan">Prediksi Bulanan (Kuning)</option>
-                    <option value="Dikonfirmasi">Sudah Dikonfirmasi / Fix (Ungu)</option>
-                  </select>
-                  <span style={{ fontSize: "11px", color: "#64748b" }}>
-                    Jadwal bertanda kuning masih estimasi, sedangkan ungu tampil sebagai jadwal tetap
-                    di halaman ibu.
-                  </span>
-                </div>
-
-                <button type="submit" className="btn-primary btn-full">
-                  <Icon name="check" size={15} />
-                  <span>Simpan Jadwal</span>
-                </button>
-              </form>
-            </article>
-          </div>
-
-          <article className="card">
-            <div className="card-header">
-              <div>
-                <h2>Daftar Jadwal Posyandu</h2>
-                <p className="card-subtext">
-                  Kelola status penetapan jadwal untuk portal warga RW 03
-                </p>
-              </div>
-              <span className="soft-pill is-slate">{schedules.length} jadwal tersimpan</span>
             </div>
-
-            <div className="kader-schedule-list">
-              {schedules.map((sch) => {
-                const isConfirmed = sch.status_penetapan === "Dikonfirmasi";
-                const isSelected = activeSchedule?.id_jadwal === sch.id_jadwal;
-                const { month, day } = getBadgeParts(sch.tanggal_kegiatan);
-
-                return (
-                  <div
-                    key={sch.id_jadwal}
-                    className={`kader-schedule-row ${!isConfirmed ? "is-template" : ""} ${
-                      isSelected ? "is-active-item" : ""
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      className="kader-schedule-select"
-                      onClick={() => setSelectedId(sch.id_jadwal)}
-                    >
-                      <div className={`mini-date-badge ${isConfirmed ? "is-plum" : "is-yellow"}`}>
-                        <span className="mini-month">{month}</span>
-                        <span className="mini-day">{day}</span>
-                      </div>
-                      <div>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            flexWrap: "wrap",
-                            marginBottom: "3px",
-                          }}
-                        >
-                          <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>
-                            {sch.nama_kegiatan}
-                          </strong>
-                          <span className={`soft-pill ${isConfirmed ? "is-plum" : "is-yellow"}`}>
-                            &bull; {isConfirmed ? "Fix Ungu" : "Prediksi Kuning"}
-                          </span>
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "12px",
-                            color: "#64748b",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "2px",
-                          }}
-                        >
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                            <Icon name="clock" size={12} />
-                            {sch.tanggal_label} &bull; {sch.waktu_mulai} - {sch.waktu_selesai} WIB
-                          </span>
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                            <Icon name="pin" size={12} />
-                            {sch.nama_lokasi}
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                      {!isConfirmed && (
-                        <button
-                          type="button"
-                          className="text-danger-btn"
-                          style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
-                          onClick={() => handleDeletePrediction(sch)}
-                          title="Hapus jadwal prediksi"
-                        >
-                          <Icon name="trash" size={14} />
-                          <span>Hapus</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={isConfirmed ? "btn-outline btn-sm" : "btn-primary btn-sm"}
-                        onClick={() => handleToggleConfirm(sch)}
-                      >
-                        {isConfirmed ? "Kembalikan ke Prediksi" : "Konfirmasi Fix"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </article>
+          )}
         </div>
       </main>
 

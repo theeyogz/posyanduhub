@@ -48,6 +48,7 @@ export default function Beranda({
   toddlers = [],
   growthRecords = [],
   selectedChildId,
+  onSelectChild,
   onNavigate,
   onLogout,
 }) {
@@ -142,25 +143,34 @@ export default function Beranda({
                 </div>
                 <div>
                   <span className="hero-glass-label">BALITA TERDAFTAR</span>
-                  <strong className="hero-glass-val">
-                    {childOptions.length} Anak ({childOptions.map((c) => c.nama_balita).join(", ")})
-                  </strong>
+                  <strong className="hero-glass-val">{childOptions.length} Anak</strong>
                 </div>
               </div>
             </div>
-            <div className="hero-glass-card">
-              <div className="hero-glass-row">
-                <div className="hero-glass-icon is-pink">
-                  <Icon name="check" size={16} strokeWidth={2.5} />
-                </div>
-                <div>
-                  <span className="hero-glass-label">KESIAPAN BERANGKAT</span>
-                  <strong className="hero-glass-val">
-                    {readyItems} dari {totalItems} Siap
-                  </strong>
+            {childOptions.length > 1 && (
+              <div className="hero-glass-card">
+                <div className="hero-glass-row">
+                  <div className="hero-glass-icon is-pink">
+                    <Icon name="smile" size={17} />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <span className="hero-glass-label">PILIH BALITA</span>
+                    <select
+                      aria-label="Pilih anak"
+                      className="hero-glass-inline-select"
+                      value={activeChild.id_balita}
+                      onChange={(e) => onSelectChild?.(Number(e.target.value))}
+                    >
+                      {childOptions.map((c) => (
+                        <option key={c.id_balita} value={c.id_balita}>
+                          {c.nama_balita}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div className="hero-illustration" aria-hidden="true">
@@ -453,7 +463,7 @@ export default function Beranda({
 
             <div className="donut-row" style={{ marginBottom: 0 }}>
               <div className="donut-svg-wrap">
-                <svg viewBox="0 0 100 100" width="96" height="96">
+                <svg viewBox="0 0 100 100" width="184" height="184">
                   <circle cx="50" cy="50" r="38" fill="none" stroke="#e2e8f0" strokeWidth="11" />
                   <circle
                     cx="50"
@@ -469,7 +479,6 @@ export default function Beranda({
                 </svg>
                 <div className="donut-center">
                   <strong>90%</strong>
-                  <span>Disiplin</span>
                 </div>
               </div>
 

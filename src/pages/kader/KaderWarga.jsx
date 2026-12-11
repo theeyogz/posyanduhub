@@ -200,7 +200,6 @@ export default function KaderWarga({
                 setEditingIbuId(null);
               }}
             >
-              <Icon name="smile" size={15} />
               <span>Data Balita</span>
               <span className="tab-count-badge">{toddlers.length}</span>
             </button>
@@ -214,7 +213,6 @@ export default function KaderWarga({
                 setEditingToddlerId(null);
               }}
             >
-              <Icon name="user" size={15} />
               <span>Akun Ibu</span>
               <span className="tab-count-badge">{ibuList.length}</span>
             </button>

@@ -306,15 +306,6 @@ export default function Navbar({ activePage, onNavigate, onLogout, user }) {
 
             {menuOpen && (
               <div className="profile-dropdown">
-                {!isKader && (
-                  <button
-                    type="button"
-                    className="dropdown-item"
-                    onClick={() => handleSelectPage("profil")}
-                  >
-                    Profil &amp; Data Anak
-                  </button>
-                )}
                 <button
                   type="button"
                   className="dropdown-item is-danger"

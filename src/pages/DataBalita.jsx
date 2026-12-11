@@ -154,11 +154,6 @@ export default function DataBalita({
   const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir);
   const latestGrowth = getLatestGrowthForChild(growthRecords, activeChild.id_balita);
 
-  const handleSelectChild = (id) => {
-    setLocalChildId(id);
-    onSelectChild?.(id);
-  };
-
   const extraImms = immunizations
     .filter((im) => im.id_balita === activeChild.id_balita)
     .map((im) => ({
@@ -220,21 +215,6 @@ export default function DataBalita({
               </p>
             </div>
           </div>
-
-          {childOptions.length > 1 && (
-            <select
-              aria-label="Pilih anak"
-              className="hero-select-glass"
-              value={activeChild.id_balita}
-              onChange={(e) => handleSelectChild(Number(e.target.value))}
-            >
-              {childOptions.map((c) => (
-                <option key={c.id_balita} value={c.id_balita}>
-                  {c.nama_balita}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
       </HeroHeader>
 
@@ -713,15 +693,6 @@ export default function DataBalita({
                       ))}
                     </tbody>
                   </table>
-                </div>
-
-                <div className="imm-complete-bar">
-                  <span style={{ color: "#059669", display: "inline-flex" }}>
-                    <Icon name="check-circle" size={17} />
-                  </span>
-                  <span>
-                    Status Imunisasi Dasar: <strong>LENGKAP</strong> (Menunggu Booster Usia 18 Bulan)
-                  </span>
                 </div>
               </>
             )}
