@@ -253,12 +253,12 @@ export default function KaderCatat({
     );
   });
 
-  const handleSubmitAll = (e) => {
+  const handleSubmitAll = async (e) => {
     e.preventDefault();
     if (!selectedScheduleId || !selectedToddlerId) return;
 
     const isAbsen = growthForm.status_presensi === "Absen";
-    onSaveGrowth({
+    await onSaveGrowth({
       id_jadwal: Number(selectedScheduleId),
       id_balita: Number(selectedToddlerId),
       status_presensi: growthForm.status_presensi,
@@ -271,7 +271,7 @@ export default function KaderCatat({
     });
 
     if (immForm.nama_imunisasi) {
-      onAddImmunization({
+      await onAddImmunization({
         id_balita: Number(selectedToddlerId),
         id_jadwal: Number(selectedScheduleId) || null,
         ...immForm,

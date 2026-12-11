@@ -38,9 +38,9 @@ export default function KaderBeranda({
   const progressPct = toddlers.length ? Math.round((recordedCount / toddlers.length) * 100) : 0;
   const waitingCount = Math.max(0, toddlers.length - recordedCount);
 
-  const handleStatusChange = (status) => {
+  const handleStatusChange = async (status) => {
     if (!activeSchedule) return;
-    onUpdateSchedule(activeSchedule.id_jadwal, {
+    await onUpdateSchedule(activeSchedule.id_jadwal, {
       status_hari_h: status,
       perkiraan_buka_baru: status === "Ditunda" ? delayTime : "",
       keterangan_status: status === "Ditunda" ? delayReason : "",
@@ -49,10 +49,10 @@ export default function KaderBeranda({
     setTimeout(() => setSavedNotice(false), 2000);
   };
 
-  const handleSaveDelayDetail = (e) => {
+  const handleSaveDelayDetail = async (e) => {
     e.preventDefault();
     if (!activeSchedule) return;
-    onUpdateSchedule(activeSchedule.id_jadwal, {
+    await onUpdateSchedule(activeSchedule.id_jadwal, {
       status_hari_h: "Ditunda",
       perkiraan_buka_baru: delayTime,
       keterangan_status: delayReason,

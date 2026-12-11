@@ -32,9 +32,9 @@ export default function Profil({
   const displayName = user?.name || "Ibu Maria";
   const avatarInitial = (displayName.replace("Ibu ", "").trim().charAt(0) || "M").toUpperCase();
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    onUpdateUser?.({
+    await onUpdateUser?.({
       name: motherForm.name,
       password: motherForm.password,
     });

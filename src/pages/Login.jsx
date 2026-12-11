@@ -10,6 +10,7 @@ export default function Login({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [forgotMsg, setForgotMsg] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const isKader = portalMode === "kader";
 
@@ -19,11 +20,16 @@ export default function Login({ onLogin }) {
     if (error) setError("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const result = onLogin?.(formData);
-    if (result && !result.ok) {
-      setError(result.error);
+    setSubmitting(true);
+    try {
+      const result = await onLogin?.(formData);
+      if (result && !result.ok) {
+        setError(result.error);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -169,8 +175,8 @@ export default function Login({ onLogin }) {
 
         {error && <p className="auth-error">{error}</p>}
 
-        <button type="submit" className="auth-submit-btn">
-          Masuk
+        <button type="submit" className="auth-submit-btn" disabled={submitting}>
+          {submitting ? "Memproses..." : "Masuk"}
         </button>
       </form>
 

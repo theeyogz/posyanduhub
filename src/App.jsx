@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api, isFallbackEligible } from "./api/client";
 import Login from "./pages/Login";
 import Beranda from "./pages/Beranda";
 import Jadwal from "./pages/Jadwal";
@@ -209,17 +210,67 @@ export default function App() {
     return currentUser.role === "kader" ? "kader-beranda" : "beranda";
   });
 
-  const handleLogin = ({ noKontak, password }) => {
-    const cleanedPhone = noKontak.replace(/\s+/g, "").trim();
-    const foundUser = users.find((u) => u.no_kontak === cleanedPhone);
+  useEffect(() => {
+    let active = true;
+    api.bootstrap().then((res) => {
+      if (!active || !res.ok) return;
+      if (Array.isArray(res.users)) {
+        setUsers(res.users);
+        setCurrentUser((prev) => {
+          if (!prev) return null;
+          const refreshed =
+            res.users.find((u) => u.id_pengguna === prev.id_pengguna) ||
+            res.users.find((u) => u.no_kontak === prev.no_kontak);
+          if (refreshed) {
+            localStorage.setItem("posyandu_current_user", JSON.stringify(refreshed));
+            return refreshed;
+          }
+          return prev;
+        });
+      }
+      if (Array.isArray(res.toddlers)) setToddlers(res.toddlers);
+      if (Array.isArray(res.schedules)) setSchedules(res.schedules);
+      if (Array.isArray(res.growthRecords)) setGrowthRecords(res.growthRecords);
+      if (Array.isArray(res.immunizations)) setImmunizations(res.immunizations);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
+  const refreshFromBackend = async () => {
+    const snap = await api.bootstrap();
+    if (!snap.ok) return;
+    if (Array.isArray(snap.users)) setUsers(snap.users);
+    if (Array.isArray(snap.toddlers)) setToddlers(snap.toddlers);
+    if (Array.isArray(snap.schedules)) setSchedules(snap.schedules);
+    if (Array.isArray(snap.growthRecords)) setGrowthRecords(snap.growthRecords);
+    if (Array.isArray(snap.immunizations)) setImmunizations(snap.immunizations);
+  };
+
+  const handleLogin = async ({ noKontak, password }) => {
+    const cleanedPhone = noKontak.replace(/\s+/g, "").trim();
+    const apiRes = await api.login({ noKontak: cleanedPhone, password });
+
+    if (!isFallbackEligible(apiRes)) {
+      if (!apiRes.ok) {
+        return { ok: false, error: apiRes.error || "Gagal masuk." };
+      }
+      setCurrentUser(apiRes.user);
+      setSelectedChildId(null);
+      localStorage.setItem("posyandu_current_user", JSON.stringify(apiRes.user));
+      await refreshFromBackend();
+      setPage(apiRes.user.role === "kader" ? "kader-beranda" : "beranda");
+      return { ok: true };
+    }
+
+    const foundUser = users.find((u) => u.no_kontak === cleanedPhone);
     if (!foundUser) {
       return {
         ok: false,
         error: "Nomor kontak belum terdaftar. Hubungi kader Posyandu RW 03.",
       };
     }
-
     if (foundUser.password !== password) {
       return { ok: false, error: "Kata sandi salah." };
     }
@@ -231,8 +282,20 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleUpdateUser = ({ name, password }) => {
+  const handleUpdateUser = async ({ name, password }) => {
     if (!currentUser) return;
+
+    const apiRes = await api.updateUser(currentUser.id_pengguna, { name, password });
+    if (!isFallbackEligible(apiRes)) {
+      if (apiRes.ok && apiRes.user) {
+        setCurrentUser(apiRes.user);
+        localStorage.setItem("posyandu_current_user", JSON.stringify(apiRes.user));
+        setUsers((prev) =>
+          prev.map((u) => (u.id_pengguna === apiRes.user.id_pengguna ? apiRes.user : u))
+        );
+      }
+      return;
+    }
 
     const updatedUser = {
       ...currentUser,
@@ -250,8 +313,16 @@ export default function App() {
     localStorage.setItem("posyandu_users", JSON.stringify(updatedUsers));
   };
 
-  const handleAddIbu = ({ name, no_kontak, no_rt, password }) => {
+  const handleAddIbu = async ({ name, no_kontak, no_rt, password }) => {
     const cleanedPhone = no_kontak.replace(/\s+/g, "").trim();
+    const apiRes = await api.addIbu({ name, no_kontak: cleanedPhone, no_rt, password });
+
+    if (!isFallbackEligible(apiRes)) {
+      if (!apiRes.ok) return { ok: false, error: apiRes.error };
+      setUsers((prev) => [...prev, apiRes.user]);
+      return { ok: true };
+    }
+
     if (users.some((u) => u.no_kontak === cleanedPhone)) {
       return { ok: false, error: "Nomor kontak sudah terdaftar." };
     }
@@ -269,8 +340,23 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleUpdateIbu = (idPengguna, { name, no_kontak, no_rt, password }) => {
+  const handleUpdateIbu = async (idPengguna, { name, no_kontak, no_rt, password }) => {
     const cleanedPhone = no_kontak.replace(/\s+/g, "").trim();
+    const apiRes = await api.updateIbu(idPengguna, {
+      name,
+      no_kontak: cleanedPhone,
+      no_rt,
+      password,
+    });
+
+    if (!isFallbackEligible(apiRes)) {
+      if (!apiRes.ok) return { ok: false, error: apiRes.error };
+      setUsers((prev) =>
+        prev.map((u) => (u.id_pengguna === idPengguna ? apiRes.user : u))
+      );
+      return { ok: true };
+    }
+
     if (users.some((u) => u.id_pengguna !== idPengguna && u.no_kontak === cleanedPhone)) {
       return { ok: false, error: "Nomor kontak sudah digunakan akun lain." };
     }
@@ -290,11 +376,19 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleAddToddler = (toddlerData) => {
+  const handleAddToddler = async (toddlerData) => {
     const cleanedNik = (toddlerData.nik || "").trim();
     if (!/^\d{16}$/.test(cleanedNik)) {
       return { ok: false, error: "NIK balita wajib terdiri dari 16 digit angka." };
     }
+
+    const apiRes = await api.addToddler({ ...toddlerData, nik: cleanedNik });
+    if (!isFallbackEligible(apiRes)) {
+      if (!apiRes.ok) return { ok: false, error: apiRes.error };
+      setToddlers((prev) => [...prev, apiRes.toddler]);
+      return { ok: true };
+    }
+
     if (toddlers.some((t) => t.nik === cleanedNik)) {
       return { ok: false, error: "NIK balita sudah terdaftar." };
     }
@@ -311,11 +405,21 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleUpdateToddler = (idBalita, toddlerData) => {
+  const handleUpdateToddler = async (idBalita, toddlerData) => {
     const cleanedNik = (toddlerData.nik || "").trim();
     if (!/^\d{16}$/.test(cleanedNik)) {
       return { ok: false, error: "NIK balita wajib terdiri dari 16 digit angka." };
     }
+
+    const apiRes = await api.updateToddler(idBalita, { ...toddlerData, nik: cleanedNik });
+    if (!isFallbackEligible(apiRes)) {
+      if (!apiRes.ok) return { ok: false, error: apiRes.error };
+      setToddlers((prev) =>
+        prev.map((t) => (t.id_balita === idBalita ? apiRes.toddler : t))
+      );
+      return { ok: true };
+    }
+
     if (toddlers.some((t) => t.id_balita !== idBalita && t.nik === cleanedNik)) {
       return { ok: false, error: "NIK balita sudah terdaftar pada balita lain." };
     }
@@ -335,7 +439,17 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleUpdateSchedule = (idJadwal, patch) => {
+  const handleUpdateSchedule = async (idJadwal, patch) => {
+    const apiRes = await api.updateSchedule(idJadwal, patch);
+    if (!isFallbackEligible(apiRes)) {
+      if (apiRes.ok && apiRes.schedule) {
+        setSchedules((prev) =>
+          prev.map((s) => (s.id_jadwal === idJadwal ? apiRes.schedule : s))
+        );
+      }
+      return;
+    }
+
     const updated = schedules.map((s) =>
       s.id_jadwal === idJadwal ? { ...s, ...patch } : s
     );
@@ -343,7 +457,16 @@ export default function App() {
     localStorage.setItem("posyandu_schedules", JSON.stringify(updated));
   };
 
-  const handleAddSchedule = (scheduleData) => {
+  const handleAddSchedule = async (scheduleData) => {
+    const apiRes = await api.addSchedule(scheduleData);
+    if (!isFallbackEligible(apiRes)) {
+      if (apiRes.ok && apiRes.schedule) {
+        setSchedules((prev) => [...prev, apiRes.schedule]);
+        return apiRes.schedule.id_jadwal;
+      }
+      return null;
+    }
+
     const newId = Date.now();
     const newItem = {
       id_jadwal: newId,
@@ -360,7 +483,15 @@ export default function App() {
     return newId;
   };
 
-  const handleDeleteSchedule = (idJadwal) => {
+  const handleDeleteSchedule = async (idJadwal) => {
+    const apiRes = await api.deleteSchedule(idJadwal);
+    if (!isFallbackEligible(apiRes)) {
+      if (apiRes.ok) {
+        setSchedules((prev) => prev.filter((s) => s.id_jadwal !== idJadwal));
+      }
+      return;
+    }
+
     const updated = schedules.filter(
       (s) => !(s.id_jadwal === idJadwal && s.status_penetapan !== "Dikonfirmasi")
     );
@@ -368,7 +499,29 @@ export default function App() {
     localStorage.setItem("posyandu_schedules", JSON.stringify(updated));
   };
 
-  const handleSaveGrowth = (record) => {
+  const handleSaveGrowth = async (record) => {
+    const apiRes = await api.saveGrowth(record);
+    if (!isFallbackEligible(apiRes)) {
+      if (apiRes.ok && apiRes.record) {
+        setGrowthRecords((prev) => {
+          const exists = prev.some(
+            (g) =>
+              g.id_jadwal === apiRes.record.id_jadwal &&
+              g.id_balita === apiRes.record.id_balita
+          );
+          return exists
+            ? prev.map((g) =>
+                g.id_jadwal === apiRes.record.id_jadwal &&
+                g.id_balita === apiRes.record.id_balita
+                  ? apiRes.record
+                  : g
+              )
+            : [...prev, apiRes.record];
+        });
+      }
+      return;
+    }
+
     const exists = growthRecords.some(
       (g) => g.id_jadwal === record.id_jadwal && g.id_balita === record.id_balita
     );
@@ -384,7 +537,15 @@ export default function App() {
     localStorage.setItem("posyandu_growth", JSON.stringify(updated));
   };
 
-  const handleAddImmunization = (immData) => {
+  const handleAddImmunization = async (immData) => {
+    const apiRes = await api.addImmunization(immData);
+    if (!isFallbackEligible(apiRes)) {
+      if (apiRes.ok && apiRes.immunization) {
+        setImmunizations((prev) => [...prev, apiRes.immunization]);
+      }
+      return;
+    }
+
     const updated = [...immunizations, { id_riwayat: Date.now(), ...immData }];
     setImmunizations(updated);
     localStorage.setItem("posyandu_immunizations", JSON.stringify(updated));

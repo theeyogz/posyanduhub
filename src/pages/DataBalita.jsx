@@ -138,18 +138,16 @@ export default function DataBalita({
   growthRecords = [],
   immunizations = [],
   selectedChildId,
-  onSelectChild,
   onNavigate,
   onLogout,
 }) {
   const childOptions = getChildOptionsForUser(toddlers, user);
 
-  const [localChildId, setLocalChildId] = useState(childOptions[0].id_balita);
   const [chartTab, setChartTab] = useState("bb");
   const [activePointIdx, setActivePointIdx] = useState(7);
   const [showImmunization, setShowImmunization] = useState(true);
 
-  const activeChild = resolveActiveChild(childOptions, selectedChildId ?? localChildId);
+  const activeChild = resolveActiveChild(childOptions, selectedChildId ?? childOptions[0].id_balita);
   const fullName = activeChild.nama_balita;
   const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir);
   const latestGrowth = getLatestGrowthForChild(growthRecords, activeChild.id_balita);

@@ -108,10 +108,10 @@ export default function KaderWarga({
     });
   };
 
-  const handleSubmitIbu = (e) => {
+  const handleSubmitIbu = async (e) => {
     e.preventDefault();
     if (editingIbuId) {
-      const res = onUpdateIbu?.(editingIbuId, ibuForm);
+      const res = await onUpdateIbu?.(editingIbuId, ibuForm);
       if (res && !res.ok) {
         setFormMsg({ type: "error", text: res.error });
         return;
@@ -122,9 +122,9 @@ export default function KaderWarga({
       return;
     }
 
-    const res = onAddIbu(ibuForm);
-    if (!res.ok) {
-      setFormMsg({ type: "error", text: res.error });
+    const res = await onAddIbu(ibuForm);
+    if (!res?.ok) {
+      setFormMsg({ type: "error", text: res?.error || "Gagal mendaftarkan akun ibu." });
       return;
     }
     setFormMsg({ type: "success", text: "Akun ibu berhasil didaftarkan." });
@@ -132,12 +132,12 @@ export default function KaderWarga({
     setTimeout(() => setFormMsg({ type: "", text: "" }), 2500);
   };
 
-  const handleSubmitToddler = (e) => {
+  const handleSubmitToddler = async (e) => {
     e.preventDefault();
     if (!toddlerForm.id_ibu || !toddlerForm.nama_balita.trim()) return;
 
     if (editingToddlerId) {
-      const res = onUpdateToddler?.(editingToddlerId, {
+      const res = await onUpdateToddler?.(editingToddlerId, {
         ...toddlerForm,
         id_ibu: Number(toddlerForm.id_ibu),
       });
@@ -151,7 +151,7 @@ export default function KaderWarga({
       return;
     }
 
-    const res = onAddToddler({
+    const res = await onAddToddler({
       ...toddlerForm,
       id_ibu: Number(toddlerForm.id_ibu),
     });

@@ -44,18 +44,18 @@ export default function KaderJadwal({
   const activeSchedule = schedules.find((s) => s.id_jadwal === selectedId) || schedules[0];
   const sessionCount = (activeSchedule?.sesi || []).length;
 
-  const handleToggleConfirm = (schedule) => {
+  const handleToggleConfirm = async (schedule) => {
     const nextStatus =
       schedule.status_penetapan === "Dikonfirmasi" ? "Belum Dipastikan" : "Dikonfirmasi";
-    onUpdateSchedule(schedule.id_jadwal, { status_penetapan: nextStatus });
+    await onUpdateSchedule(schedule.id_jadwal, { status_penetapan: nextStatus });
   };
 
-  const handleCreateSchedule = (e) => {
+  const handleCreateSchedule = async (e) => {
     e.preventDefault();
     if (!newSchedule.nama_kegiatan.trim() || !newSchedule.tanggal_kegiatan) return;
 
-    const createdId = onAddSchedule(newSchedule);
-    setSelectedId(createdId);
+    const createdId = await onAddSchedule(newSchedule);
+    if (createdId) setSelectedId(createdId);
     setNewSchedule({
       nama_kegiatan: "",
       tanggal_kegiatan: "",
@@ -67,7 +67,7 @@ export default function KaderJadwal({
     });
   };
 
-  const handleAddSession = (e) => {
+  const handleAddSession = async (e) => {
     e.preventDefault();
     if (!activeSchedule || !newSession.nama_sesi.trim()) return;
 
@@ -82,19 +82,19 @@ export default function KaderJadwal({
       },
     ];
 
-    onUpdateSchedule(activeSchedule.id_jadwal, { sesi: updatedSessions });
+    await onUpdateSchedule(activeSchedule.id_jadwal, { sesi: updatedSessions });
     setNewSession({ jam_mulai: "09:00", jam_selesai: "11:00", nama_sesi: "", deskripsi: "" });
   };
 
-  const handleDeleteSession = (idSesi) => {
+  const handleDeleteSession = async (idSesi) => {
     if (!activeSchedule) return;
     const updatedSessions = (activeSchedule.sesi || []).filter((s) => s.id_sesi !== idSesi);
-    onUpdateSchedule(activeSchedule.id_jadwal, { sesi: updatedSessions });
+    await onUpdateSchedule(activeSchedule.id_jadwal, { sesi: updatedSessions });
   };
 
-  const handleDeletePrediction = (schedule) => {
+  const handleDeletePrediction = async (schedule) => {
     if (schedule.status_penetapan === "Dikonfirmasi") return;
-    onDeleteSchedule?.(schedule.id_jadwal);
+    await onDeleteSchedule?.(schedule.id_jadwal);
     if (selectedId === schedule.id_jadwal) {
       const remaining = schedules.filter((s) => s.id_jadwal !== schedule.id_jadwal);
       setSelectedId(remaining[0]?.id_jadwal || null);
