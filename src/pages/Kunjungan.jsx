@@ -1,57 +1,14 @@
-import { useState } from "react";
 import HeroHeader from "../components/HeroHeader";
 import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
 import {
   calculateAgeMonths,
   getChildOptionsForUser,
+  getCountdownLabel,
+  getNextConfirmedSchedule,
   resolveActiveChild,
 } from "../utils/toddlerHelpers";
 import "./Dashboard.css";
-
-const INITIAL_CHECKLIST = [
-  {
-    id: "kia",
-    label: "Buku KIA / KMS Fisik",
-    desc: "Wajib dibawa untuk pencatatan grafik KMS dan verifikasi bidan",
-    tag: "Wajib",
-    tagTone: "is-plum",
-    checked: true,
-  },
-  {
-    id: "kk",
-    label: "Fotokopi KK / Kartu NIK Anak",
-    desc: "Diperlukan untuk verifikasi data imunisasi balita",
-    tag: "Imunisasi",
-    tagTone: "is-yellow",
-    checked: false,
-  },
-  {
-    id: "wadah",
-    label: "Wadah Makan Bersih & Sendok PMT",
-    desc: "Untuk pembagian bubur bernutrisi dan puding daun kelor hangat",
-    tag: "Eco-Friendly",
-    tagTone: "is-green",
-    checked: false,
-  },
-];
-
-const SESSION_RECOMMENDATIONS = [
-  {
-    id: "pagi",
-    badge: "Sesi Pagi",
-    timeRange: "08.00 - 09.00",
-    title: "Imunisasi & Balita Baru",
-    desc: "Ditangani langsung dokter puskesmas, antrean lebih lengang sebelum ramai.",
-  },
-  {
-    id: "santai",
-    badge: "Sesi Santai",
-    timeRange: "09.00 - 11.00",
-    title: "Penimbangan Rutin & PMT",
-    desc: "Cocok untuk balita yang hanya timbang badan, ukur lingkar kepala, dan ambil PMT.",
-  },
-];
 
 const AGENDA_SPECIAL = [
   {
@@ -61,12 +18,12 @@ const AGENDA_SPECIAL = [
   },
   {
     title: "Konseling MPASI & Protein Hewani",
-    desc: "Konsultasi menu sesuai usia balita bersama Kader Gizi Bu Siti Aminah di Meja 4.",
+    desc: "Konsultasi menu sesuai usia balita bersama Kader Gizi di Meja 4.",
     icon: "utensils",
   },
   {
     title: "Validasi Jadwal Imunisasi Lanjutan",
-    desc: "Pengecekan persiapan booster DPT-HB-Hib pada usia 18 bulan.",
+    desc: "Pengecekan jadwal imunisasi rutin dan booster sesuai usia balita.",
     icon: "clipboard-check",
   },
 ];
@@ -76,31 +33,42 @@ export default function Kunjungan({
   schedules = [],
   toddlers = [],
   selectedChildId,
+  checklist = [],
+  onToggleChecklist,
+  notifications = [],
   onNavigate,
   onLogout,
 }) {
   const childOptions = getChildOptionsForUser(toddlers, user);
-
-  const [checklist, setChecklist] = useState(INITIAL_CHECKLIST);
-
   const activeChild = resolveActiveChild(childOptions, selectedChildId);
-  const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir);
-
-  const activeSchedule =
-    schedules.find((s) => s.status_penetapan === "Dikonfirmasi") || schedules[0];
+  const activeSchedule = getNextConfirmedSchedule(schedules);
+  const ageMonths = calculateAgeMonths(
+    activeChild.tanggal_lahir,
+    activeSchedule?.tanggal_kegiatan
+  );
 
   const readyCount = checklist.filter((item) => item.checked).length;
-  const progressPercent = (readyCount / checklist.length) * 100;
+  const progressPercent = checklist.length > 0 ? (readyCount / checklist.length) * 100 : 0;
 
-  const toggleItem = (id) => {
-    setChecklist((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
-    );
-  };
+  const scheduleSessions = activeSchedule?.sesi || [];
+  const countdownText =
+    activeSchedule?.status_hari_h === "Dibuka"
+      ? "Sedang Dibuka"
+      : activeSchedule?.status_hari_h === "Ditunda"
+      ? `Ditunda${activeSchedule.perkiraan_buka_baru ? ` ke ${activeSchedule.perkiraan_buka_baru} WIB` : ""}`
+      : activeSchedule?.status_hari_h === "Selesai"
+      ? "Sesi Selesai"
+      : getCountdownLabel(activeSchedule?.tanggal_kegiatan);
 
   return (
     <div className="app-shell">
-      <HeroHeader activePage="kunjungan" user={user} onNavigate={onNavigate} onLogout={onLogout}>
+      <HeroHeader
+        activePage="kunjungan"
+        user={user}
+        notifications={notifications}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <div className="hero-left">
           <div
             className="hero-pill-badge"
@@ -111,24 +79,27 @@ export default function Kunjungan({
             }}
           >
             <span className="hero-pill-dot" />
-            <span>2 Hari Lagi</span>
+            <span>{countdownText}</span>
           </div>
           <h1 className="hero-title">Persiapan Kunjungan</h1>
           <p className="hero-subtitle">
-            Pastikan perlengkapan si kecil lengkap sebelum berangkat ke Balai Pertemuan RW 03.
+            Pastikan perlengkapan si kecil lengkap sebelum berangkat ke{" "}
+            {activeSchedule?.nama_lokasi || "Balai Pertemuan RW 03"}.
           </p>
           <div className="hero-meta-row">
             <span className="hero-meta-chip">
               <Icon name="calendar" size={14} />
-              {activeSchedule?.tanggal_label || "Kamis, 15 Oktober 2026"}
+              {activeSchedule?.tanggal_label || "Belum ada jadwal fix"}
             </span>
             <span className="hero-meta-chip">
               <Icon name="clock" size={14} />
-              {activeSchedule?.waktu_mulai || "08.00"} - {activeSchedule?.waktu_selesai || "11.00"} WIB
+              {activeSchedule
+                ? `${activeSchedule.waktu_mulai} - ${activeSchedule.waktu_selesai} WIB`
+                : "-"}
             </span>
             <span className="hero-meta-chip">
               <Icon name="pin" size={14} />
-              Balai RW 03 Melati
+              {activeSchedule?.nama_lokasi || "Balai Pertemuan RW 03"}
             </span>
           </div>
         </div>
@@ -152,18 +123,49 @@ export default function Kunjungan({
       </HeroHeader>
 
       <main className="main-container">
-        <div className="alert-strip">
-          <div className="alert-strip-left">
-            <div className="alert-strip-icon">
-              <Icon name="megaphone" size={17} />
+        {activeSchedule?.status_hari_h === "Ditunda" ? (
+          <div className="alert-strip">
+            <div className="alert-strip-left">
+              <div className="alert-strip-icon">
+                <Icon name="megaphone" size={17} />
+              </div>
+              <div>
+                <strong>
+                  Informasi Penundaan Hari H
+                  {activeSchedule.perkiraan_buka_baru
+                    ? ` — Perkiraan buka ${activeSchedule.perkiraan_buka_baru} WIB`
+                    : ""}
+                </strong>
+                <span>
+                  {activeSchedule.keterangan_status ||
+                    "Kader RW 03 sedang menyesuaikan waktu pembukaan sesi."}
+                </span>
+              </div>
             </div>
-            <div>
-              <strong>Pemberian Vitamin A Bulan Oktober Sedang Berlangsung!</strong>
-              <span>Pastikan anak tidak dalam kondisi demam tinggi saat menerima kapsul vitamin.</span>
-            </div>
+            <span className="soft-pill is-yellow">Ditunda</span>
           </div>
-          <span className="soft-pill is-plum">Prioritas Nasional</span>
-        </div>
+        ) : (
+          <div className="alert-strip">
+            <div className="alert-strip-left">
+              <div className="alert-strip-icon">
+                <Icon name="megaphone" size={17} />
+              </div>
+              <div>
+                <strong>
+                  {activeSchedule?.nama_kegiatan || "Pemberian Vitamin A & Penimbangan Rutin"}
+                </strong>
+                <span>
+                  Status Hari H:{" "}
+                  <strong>{activeSchedule?.status_hari_h || "Belum dibuka"}</strong>. Pastikan anak
+                  dalam kondisi sehat saat berangkat ke posyandu.
+                </span>
+              </div>
+            </div>
+            <span className="soft-pill is-plum">
+              {activeSchedule?.status_hari_h || "Belum dibuka"}
+            </span>
+          </div>
+        )}
 
         <div className="prep-layout">
           <article className="card">
@@ -175,7 +177,8 @@ export default function Kunjungan({
                 <div>
                   <h2>Daftar Kelengkapan Bawaan</h2>
                   <p className="card-subtext">
-                    Centang barang yang sudah siap dimasukkan tas posyandu.
+                    Centang barang yang sudah siap dimasukkan tas posyandu (tersinkron dengan
+                    Beranda).
                   </p>
                 </div>
               </div>
@@ -198,7 +201,7 @@ export default function Kunjungan({
                     <input
                       type="checkbox"
                       checked={item.checked}
-                      onChange={() => toggleItem(item.id)}
+                      onChange={() => onToggleChecklist?.(item.id)}
                       className="custom-checkbox"
                     />
                     <div>
@@ -206,7 +209,7 @@ export default function Kunjungan({
                       <span className="checklist-sub">{item.desc}</span>
                     </div>
                   </div>
-                  <span className={`soft-pill ${item.tagTone}`}>{item.tag}</span>
+                  <span className={`soft-pill ${item.tagTone || "is-plum"}`}>{item.badge}</span>
                 </label>
               ))}
             </div>
@@ -215,7 +218,7 @@ export default function Kunjungan({
           <article className="card">
             <div className="card-header-stack">
               <h2>Panduan &amp; Agenda Khusus</h2>
-              <p>Diselaraskan dengan data umur perkembangan anak.</p>
+              <p>Diselaraskan dengan usia {activeChild.nama_balita} ({ageMonths} bulan).</p>
             </div>
 
             <div
@@ -247,11 +250,15 @@ export default function Kunjungan({
               </div>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: "13px" }}>Kapsul Vitamin A Merah</strong>
-                  <span className="soft-pill is-yellow">200.000 IU</span>
+                  <strong style={{ fontSize: "13px" }}>
+                    {ageMonths >= 12 ? "Kapsul Vitamin A Merah" : "Kapsul Vitamin A Biru"}
+                  </strong>
+                  <span className="soft-pill is-yellow">
+                    {ageMonths >= 12 ? "200.000 IU" : "100.000 IU"}
+                  </span>
                 </div>
                 <p style={{ fontSize: "11.5px", color: "#78350f", marginTop: "2px" }}>
-                  Bulan vitamin A serentak untuk daya tahan tubuh dan retina mata sehat.
+                  Dosis disesuaikan dengan usia balita untuk daya tahan tubuh dan kesehatan mata.
                 </p>
               </div>
             </div>
@@ -292,28 +299,42 @@ export default function Kunjungan({
                 <div>
                   <h2>Rekomendasi Waktu Kedatangan</h2>
                   <p className="card-subtext">
-                    Atur kedatangan agar waktu antre lebih singkat dan nyaman untuk anak.
+                    Diatur langsung oleh kader RW 03 agar antrean tertib dan nyaman.
                   </p>
                 </div>
               </div>
-              <span className="soft-pill is-plum">2 Sesi Tersedia</span>
+              <span className="soft-pill is-plum">{scheduleSessions.length} Sesi Tersedia</span>
             </div>
 
-            <div className="session-2col" style={{ marginBottom: 0 }}>
-              {SESSION_RECOMMENDATIONS.map((opt) => (
-                <div key={opt.id} className="session-select-card">
-                  <div className="session-select-top">
-                    <span className="soft-pill is-slate">{opt.badge}</span>
+            {scheduleSessions.length === 0 ? (
+              <div className="empty-table-state">
+                <strong>Belum ada sesi rekomendasi</strong>
+                <p>
+                  Kader belum menambahkan pembagian jam sesi untuk{" "}
+                  {activeSchedule?.nama_kegiatan || "jadwal ini"}.
+                </p>
+              </div>
+            ) : (
+              <div className="session-2col" style={{ marginBottom: 0 }}>
+                {scheduleSessions.map((sesi, idx) => (
+                  <div key={sesi.id_sesi} className="session-select-card">
+                    <div className="session-select-top">
+                      <span className="soft-pill is-slate">Sesi {idx + 1}</span>
+                    </div>
+                    <div className="session-time-lg">
+                      <span>
+                        {sesi.jam_mulai} - {sesi.jam_selesai}
+                      </span>
+                      <span className="session-time-unit">WIB</span>
+                    </div>
+                    <div className="session-card-title">{sesi.nama_sesi}</div>
+                    <p className="session-card-desc">
+                      {sesi.deskripsi || "Sesuai jadwal pelayanan kader posyandu RW 03."}
+                    </p>
                   </div>
-                  <div className="session-time-lg">
-                    <span>{opt.timeRange}</span>
-                    <span className="session-time-unit">WIB</span>
-                  </div>
-                  <div className="session-card-title">{opt.title}</div>
-                  <p className="session-card-desc">{opt.desc}</p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </article>
 
           <article className="card">
@@ -324,7 +345,7 @@ export default function Kunjungan({
                 </span>
                 <h2>Lokasi Posyandu</h2>
               </div>
-              <span className="soft-pill is-plum">Radius 350m</span>
+              <span className="soft-pill is-plum">RW 03</span>
             </div>
 
             <div className="map-preview-box">
@@ -345,22 +366,25 @@ export default function Kunjungan({
               </svg>
               <div className="map-badge-overlay">
                 <Icon name="hospital" size={14} />
-                <span>Balai RW 03 Melati</span>
+                <span>{activeSchedule?.nama_lokasi || "Balai Pertemuan RW 03"}</span>
               </div>
             </div>
 
             <strong style={{ display: "block", fontSize: "13.5px", marginBottom: "2px" }}>
-              Jl. Melati Indah No. 12, RW 03
+              {activeSchedule?.nama_lokasi || "Balai Pertemuan RW 03"}
             </strong>
             <p className="card-subtext" style={{ marginBottom: "12px" }}>
-              Parkir motor luas tersedia di sisi timur balai warga.
+              {activeSchedule?.alamat_lokasi ||
+                "Jl. Dahlia No. 12, Cempaka Putih, RW 03. Akses stroller ramah balita."}
             </p>
 
             <button
               type="button"
               className="btn-soft-pink btn-full"
               style={{ marginTop: "auto" }}
-              onClick={() => window.open("https://maps.google.com", "_blank")}
+              onClick={() =>
+                window.open(activeSchedule?.tautan_maps || "https://maps.google.com", "_blank")
+              }
             >
               <Icon name="pin" size={15} />
               <span>Buka di Google Maps</span>
@@ -375,7 +399,7 @@ export default function Kunjungan({
               Butuh bantuan atau kendala hadir?
             </strong>
             <span style={{ fontSize: "12px", color: "#64748b" }}>
-              Hubungi Kader Sie Kesehatan: Bu Siti (0812-3456-7890)
+              Hubungi Kader Sie Kesehatan RW 03 (Ibu Siti: 0812-3456-7890) sebelum hari pelaksanaan.
             </span>
           </div>
         </div>

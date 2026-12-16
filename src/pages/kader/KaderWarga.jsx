@@ -2,21 +2,14 @@ import { useState } from "react";
 import HeroHeader from "../../components/HeroHeader";
 import AppFooter from "../../components/AppFooter";
 import Icon from "../../components/Icon";
+import { calculateAgeMonths } from "../../utils/toddlerHelpers";
 import "../Dashboard.css";
-
-function calculateAgeMonths(birthDateStr) {
-  if (!birthDateStr) return 0;
-  const birth = new Date(birthDateStr);
-  const now = new Date("2026-10-15T00:00:00");
-  const months =
-    (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
-  return Math.max(0, months);
-}
 
 export default function KaderWarga({
   user,
   users,
   toddlers,
+  notifications = [],
   onAddIbu,
   onUpdateIbu,
   onAddToddler,
@@ -177,7 +170,13 @@ export default function KaderWarga({
 
   return (
     <div className="app-shell">
-      <HeroHeader activePage="kader-warga" user={user} onNavigate={onNavigate} onLogout={onLogout}>
+      <HeroHeader
+        activePage="kader-warga"
+        user={user}
+        notifications={notifications}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <div className="hero-left">
           <h1 className="hero-title">Warga &amp; Data Balita</h1>
           <p className="hero-subtitle">

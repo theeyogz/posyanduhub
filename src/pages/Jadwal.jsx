@@ -2,122 +2,216 @@ import { useState } from "react";
 import HeroHeader from "../components/HeroHeader";
 import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
+import {
+  APP_TODAY_ISO,
+  getChildOptionsForUser,
+  getCountdownLabel,
+  getDateBadgeParts,
+  getGrowthTimelineForChild,
+  getNextConfirmedSchedule,
+  resolveActiveChild,
+} from "../utils/toddlerHelpers";
 import "./Dashboard.css";
 
 const WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
-const MONTHS_DATA = [
-  { key: "2026-09", label: "September 2026", startOffset: 2, daysInMonth: 30, prevDays: [30, 31], today: null },
-  { key: "2026-10", label: "Oktober 2026", startOffset: 4, daysInMonth: 31, prevDays: [27, 28, 29, 30], today: 13 },
-  { key: "2026-11", label: "November 2026", startOffset: 0, daysInMonth: 30, prevDays: [], today: null },
-  { key: "2026-12", label: "Desember 2026", startOffset: 2, daysInMonth: 31, prevDays: [29, 30], today: null },
+const MONTH_LONG_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
 ];
 
-const SCHEDULE_DETAILS = {
-  "2026-09-29": {
-    type: "confirmed",
-    fullDate: "Selasa, 29 September 2026",
-    countdown: "Sudah lewat",
-    time: "08.00 - 11.00 WIB",
-    timeNote: "Selesai dilaksanakan",
-    location: "Balai Pertemuan RW 03",
-    address: "Jl. Dahlia No. 12, Cempaka Putih",
-    status: "Selesai (Absen)",
-    statusNote: "Sesi telah berakhir",
-  },
-  "2026-10-15": {
-    type: "confirmed",
-    fullDate: "Kamis, 15 Oktober 2026",
-    countdown: "2 hari lagi",
-    time: "08.00 - 11.00 WIB",
-    timeNote: "Sesi pagi balita usia 0-24 bulan",
-    location: "Balai Pertemuan RW 03",
-    address: "Jl. Dahlia No. 12, Cempaka Putih",
-    status: "Belum Dibuka",
-    statusNote: "Dibuka Kamis tepat pukul 08:00",
-  },
-  "2026-11-29": {
-    type: "template",
-    fullDate: "Minggu, 29 November 2026",
-    countdown: "45 hari lagi",
-    time: "08.00 - 11.00 WIB",
-    timeNote: "Perkiraan jadwal bulanan",
-    location: "Balai Pertemuan RW 03",
-    address: "Jl. Dahlia No. 12, Cempaka Putih",
-    status: "Prediksi Bulanan",
-    statusNote: "Menunggu konfirmasi fix kader",
-  },
-  "2026-12-29": {
-    type: "template",
-    fullDate: "Selasa, 29 Desember 2026",
-    countdown: "77 hari lagi",
-    time: "08.00 - 11.00 WIB",
-    timeNote: "Perkiraan jadwal bulanan",
-    location: "Balai Pertemuan RW 03",
-    address: "Jl. Dahlia No. 12, Cempaka Putih",
-    status: "Prediksi Bulanan",
-    statusNote: "Menunggu konfirmasi fix kader",
-  },
-};
+function buildMonthDescriptor(year, monthIndex) {
+  const firstDay = new Date(year, monthIndex, 1);
+  const startOffset = firstDay.getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const prevMonthDays = new Date(year, monthIndex, 0).getDate();
+  const prevDays = Array.from(
+    { length: startOffset },
+    (_, i) => prevMonthDays - startOffset + 1 + i
+  );
+  const key = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+  const [todayY, todayM, todayD] = APP_TODAY_ISO.split("-").map(Number);
+  const today = year === todayY && monthIndex + 1 === todayM ? todayD : null;
 
-const UPCOMING_LIST = [
-  {
-    id: "2026-10-15",
-    monthIdx: 1,
-    day: 15,
-    monthShort: "OKT",
-    title: "Kamis, 15 Okt",
-    meta: "08.00 - 11.00 WIB | Balai RW 03",
-    countdown: "2 hari lagi",
-    type: "confirmed",
-  },
-  {
-    id: "2026-11-29",
-    monthIdx: 2,
-    day: 29,
-    monthShort: "NOV",
-    title: "Minggu, 29 Nov",
-    meta: "08.00 - 11.00 WIB | Balai RW 03",
-    countdown: "45 hari lagi",
-    type: "template",
-  },
-];
+  return {
+    key,
+    year,
+    monthIndex,
+    label: `${MONTH_LONG_ID[monthIndex]} ${year}`,
+    startOffset,
+    daysInMonth,
+    prevDays,
+    today,
+  };
+}
 
-const HISTORY_LIST = [
-  { date: "Selasa, 29 Sep 2026", note: "Tidak Hadir (Sakit / Izin)", status: "Absen", attended: false },
-  { date: "Kamis, 20 Agu 2026", note: "Penimbangan & Campak", status: "Hadir", attended: true },
-  { date: "Sabtu, 18 Jul 2026", note: "Vitamin A & Polio", status: "Hadir", attended: true },
-  { date: "Kamis, 18 Jun 2026", note: "Penimbangan & DPT-HB-Hib", status: "Hadir", attended: true },
-  { date: "Selasa, 19 Mei 2026", note: "Penimbangan & Konseling MPASI", status: "Hadir", attended: true },
-  { date: "Kamis, 16 Apr 2026", note: "Penimbangan & Vitamin A", status: "Hadir", attended: true },
-];
+function buildMonthsList(schedules = []) {
+  const monthKeys = new Set(["2026-09", "2026-10", "2026-11", "2026-12"]);
+  for (const s of schedules) {
+    if (s.tanggal_kegiatan && /^\d{4}-\d{2}/.test(s.tanggal_kegiatan)) {
+      monthKeys.add(s.tanggal_kegiatan.slice(0, 7));
+    }
+  }
+  return [...monthKeys]
+    .sort()
+    .map((k) => {
+      const [y, m] = k.split("-").map(Number);
+      return buildMonthDescriptor(y, m - 1);
+    });
+}
 
-export default function Jadwal({ user, onNavigate, onLogout }) {
-  const [monthIdx, setMonthIdx] = useState(1);
-  const [selectedKey, setSelectedKey] = useState("2026-10-15");
+function formatScheduleDetail(sch) {
+  const isConfirmed = sch.status_penetapan === "Dikonfirmasi";
+  const countdown = getCountdownLabel(sch.tanggal_kegiatan);
+  const badge = getDateBadgeParts(sch.tanggal_kegiatan);
+
+  let status = isConfirmed ? sch.status_hari_h || "Belum dibuka" : "Prediksi Bulanan";
+  let statusNote = "Menunggu konfirmasi fix kader";
+
+  if (isConfirmed) {
+    if (sch.status_hari_h === "Dibuka") {
+      status = "Sedang Dibuka";
+      statusNote = "Pelayanan penimbangan & imunisasi sedang berlangsung";
+    } else if (sch.status_hari_h === "Ditunda") {
+      status = sch.perkiraan_buka_baru
+        ? `Ditunda (${sch.perkiraan_buka_baru} WIB)`
+        : "Ditunda Sementara";
+      statusNote = sch.keterangan_status || "Menunggu pembaruan jam buka dari kader";
+    } else if (sch.status_hari_h === "Selesai") {
+      status = "Selesai";
+      statusNote = "Kegiatan posyandu sesi ini telah berakhir";
+    } else {
+      status = "Belum Dibuka";
+      statusNote = `Dibuka ${badge.weekday} tepat pukul ${sch.waktu_mulai} WIB`;
+    }
+  }
+
+  return {
+    id_jadwal: sch.id_jadwal,
+    type: isConfirmed ? "confirmed" : "template",
+    fullDate: sch.tanggal_label || badge.fullDate,
+    countdown,
+    time: `${sch.waktu_mulai} - ${sch.waktu_selesai} WIB`,
+    timeNote:
+      sch.sesi?.length > 0
+        ? `${sch.sesi.length} rekomendasi sesi kedatangan tersedia`
+        : isConfirmed
+        ? sch.nama_kegiatan
+        : "Perkiraan jadwal bulanan",
+    location: sch.nama_lokasi || "Balai Pertemuan RW 03",
+    address: sch.alamat_lokasi || "RW 03 Cempaka Putih",
+    mapsUrl: sch.tautan_maps || "https://maps.google.com",
+    status,
+    statusNote,
+  };
+}
+
+export default function Jadwal({
+  user,
+  schedules = [],
+  toddlers = [],
+  growthRecords = [],
+  selectedChildId,
+  notifications = [],
+  onNavigate,
+  onLogout,
+}) {
+  const monthsData = buildMonthsList(schedules);
+  const nextSchedule = getNextConfirmedSchedule(schedules);
+  const defaultDateKey = nextSchedule?.tanggal_kegiatan || "2026-10-15";
+
+  const [selectedKey, setSelectedKey] = useState(defaultDateKey);
+  const [monthKey, setMonthKey] = useState(defaultDateKey.slice(0, 7));
   const [calSaved, setCalSaved] = useState(false);
   const [showAllHistory, setShowAllHistory] = useState(false);
 
-  const visibleHistory = showAllHistory ? HISTORY_LIST : HISTORY_LIST.slice(0, 4);
+  const monthIdx = Math.max(
+    0,
+    monthsData.findIndex((m) => m.key === monthKey)
+  );
+  const currentMonth = monthsData[monthIdx] || monthsData[0];
 
-  const currentMonth = MONTHS_DATA[monthIdx];
-  const activeDetail = SCHEDULE_DETAILS[selectedKey] || {
+  const scheduleByDate = new Map();
+  for (const sch of schedules) {
+    if (sch.tanggal_kegiatan) {
+      scheduleByDate.set(sch.tanggal_kegiatan, formatScheduleDetail(sch));
+    }
+  }
+
+  const activeDetail = scheduleByDate.get(selectedKey) || {
     type: "none",
-    fullDate: `Tanggal ${Number(selectedKey.split("-")[2])} ${currentMonth.label}`,
+    fullDate: `Tanggal ${Number(selectedKey.split("-")[2] || 1)} ${currentMonth.label}`,
     countdown: "Tidak ada jadwal",
     time: "-",
     timeNote: "Tidak ada sesi posyandu",
-    location: "Balai Pertemuan RW 03",
-    address: "Jl. Dahlia No. 12, Cempaka Putih",
+    location: nextSchedule?.nama_lokasi || "Balai Pertemuan RW 03",
+    address: nextSchedule?.alamat_lokasi || "RW 03 Cempaka Putih",
+    mapsUrl: nextSchedule?.tautan_maps || "https://maps.google.com",
     status: "Tidak Ada Kegiatan",
     statusNote: "Pilih tanggal bertanda ungu atau kuning",
   };
+
+  const upcomingList = [...schedules]
+    .sort((a, b) => (a.tanggal_kegiatan || "").localeCompare(b.tanggal_kegiatan || ""))
+    .map((sch) => {
+      const badge = getDateBadgeParts(sch.tanggal_kegiatan);
+      return {
+        id: sch.tanggal_kegiatan,
+        id_jadwal: sch.id_jadwal,
+        monthKey: (sch.tanggal_kegiatan || "").slice(0, 7),
+        day: badge.day,
+        monthShort: badge.monthShort,
+        title: badge.shortTitle,
+        meta: `${sch.waktu_mulai} - ${sch.waktu_selesai} WIB | ${sch.nama_lokasi}`,
+        countdown: getCountdownLabel(sch.tanggal_kegiatan),
+        type: sch.status_penetapan === "Dikonfirmasi" ? "confirmed" : "template",
+      };
+    });
+
+  const childOptions = getChildOptionsForUser(toddlers, user);
+  const activeChild = resolveActiveChild(childOptions, selectedChildId);
+  const timeline = getGrowthTimelineForChild(growthRecords, schedules, activeChild.id_balita);
+
+  const historyRows = timeline.recordsDesc.map((rec) => {
+    const attended = rec.status_presensi !== "Absen";
+    return {
+      id: rec.id_catatan,
+      date: rec.tanggal_label,
+      note: attended
+        ? rec.tindakan_layanan && rec.tindakan_layanan !== "-"
+          ? rec.tindakan_layanan
+          : rec.catatan_kader || "Penimbangan rutin"
+        : rec.catatan_kader || "Tidak Hadir (Sakit / Izin)",
+      status: rec.status_presensi,
+      attended,
+    };
+  });
+
+  const visibleHistory = showAllHistory ? historyRows : historyRows.slice(0, 4);
+  const nextBadge = getDateBadgeParts(nextSchedule?.tanggal_kegiatan);
+  const nextCountdown = getCountdownLabel(nextSchedule?.tanggal_kegiatan);
 
   const dayCells = Array.from({ length: currentMonth.daysInMonth }, (_, i) => i + 1);
 
   return (
     <div className="app-shell">
-      <HeroHeader activePage="jadwal" user={user} onNavigate={onNavigate} onLogout={onLogout}>
+      <HeroHeader
+        activePage="jadwal"
+        user={user}
+        notifications={notifications}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <div className="hero-left">
           <div className="hero-pill-badge">
             <span className="hero-pill-dot" />
@@ -125,31 +219,62 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
           </div>
           <h1 className="hero-title">Jadwal Posyandu Balita</h1>
           <p className="hero-subtitle">
-            Pantau tanggal penimbangan, imunisasi rutin, dan vitamin balita Anda di RW 03 Cempaka
-            Putih. Pilih tanggal pada kalender untuk melihat rincian kegiatan.
+            Pantau tanggal penimbangan, imunisasi rutin, dan vitamin balita Anda di RW 03. Pilih
+            tanggal pada kalender untuk melihat rincian kegiatan langsung dari jadwal kader.
           </p>
         </div>
 
         <div className="hero-right">
           <div className="hero-glass-card" style={{ minWidth: "280px" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: "10px",
+              }}
+            >
               <span className="hero-glass-label">SESI TERDEKAT</span>
-              <span className="hero-tag-yellow" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+              <span
+                className="hero-tag-yellow"
+                style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
+              >
                 <Icon name="clock" size={12} />
-                2 hari lagi
+                {nextSchedule?.status_hari_h === "Dibuka"
+                  ? "Sedang Dibuka"
+                  : nextSchedule?.status_hari_h === "Ditunda"
+                  ? "Ditunda"
+                  : nextCountdown}
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "10px" }}>
-              <span style={{ fontSize: "34px", fontWeight: 800, lineHeight: 1 }}>15</span>
+              <span style={{ fontSize: "34px", fontWeight: 800, lineHeight: 1 }}>
+                {nextBadge.day}
+              </span>
               <div>
-                <strong style={{ display: "block", fontSize: "14px" }}>Kamis, Oktober 2026</strong>
-                <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)" }}>08.00 - 11.00 WIB</span>
+                <strong style={{ display: "block", fontSize: "14px" }}>
+                  {nextBadge.weekday}, {nextBadge.monthYear}
+                </strong>
+                <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)" }}>
+                  {nextSchedule
+                    ? `${nextSchedule.waktu_mulai} - ${nextSchedule.waktu_selesai} WIB`
+                    : "Belum ada jadwal"}
+                </span>
               </div>
             </div>
-            <div style={{ paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.16)", display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "11.5px" }}>
+            <div
+              style={{
+                paddingTop: "8px",
+                borderTop: "1px solid rgba(255,255,255,0.16)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                fontSize: "11.5px",
+              }}
+            >
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <Icon name="pin" size={13} />
-                Balai Pertemuan RW 03
+                {nextSchedule?.nama_lokasi || "Balai Pertemuan RW 03"}
               </span>
               <span className="hero-pill-dot is-green" />
             </div>
@@ -165,7 +290,7 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                 <div>
                   <h2>Kalender Posyandu</h2>
                   <p className="card-subtext">
-                    Klik tanggal untuk melihat info petugas, agenda imunisasi &amp; antrean
+                    Klik tanggal untuk melihat info status buka, lokasi &amp; sesi dari kader
                   </p>
                 </div>
 
@@ -174,7 +299,10 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                     type="button"
                     className="cal-nav-btn"
                     disabled={monthIdx === 0}
-                    onClick={() => setMonthIdx((i) => Math.max(0, i - 1))}
+                    onClick={() => {
+                      const prev = monthsData[Math.max(0, monthIdx - 1)];
+                      if (prev) setMonthKey(prev.key);
+                    }}
                     aria-label="Bulan sebelumnya"
                   >
                     &lsaquo;
@@ -183,8 +311,11 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                   <button
                     type="button"
                     className="cal-nav-btn"
-                    disabled={monthIdx === MONTHS_DATA.length - 1}
-                    onClick={() => setMonthIdx((i) => Math.min(MONTHS_DATA.length - 1, i + 1))}
+                    disabled={monthIdx === monthsData.length - 1}
+                    onClick={() => {
+                      const next = monthsData[Math.min(monthsData.length - 1, monthIdx + 1)];
+                      if (next) setMonthKey(next.key);
+                    }}
                     aria-label="Bulan berikutnya"
                   >
                     &rsaquo;
@@ -196,7 +327,9 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                 {WEEKDAYS.map((day, idx) => (
                   <div
                     key={day}
-                    className={`cal-weekday ${idx === 0 ? "is-sun" : ""} ${idx === 6 ? "is-sat" : ""}`}
+                    className={`cal-weekday ${idx === 0 ? "is-sun" : ""} ${
+                      idx === 6 ? "is-sat" : ""
+                    }`}
                   >
                     {day}
                   </div>
@@ -210,7 +343,7 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
 
                 {dayCells.map((day) => {
                   const dateKey = `${currentMonth.key}-${String(day).padStart(2, "0")}`;
-                  const schedule = SCHEDULE_DETAILS[dateKey];
+                  const schedule = scheduleByDate.get(dateKey);
                   const isActiveDay = selectedKey === dateKey;
                   const isToday = currentMonth.today === day;
                   const isConfirmed = schedule?.type === "confirmed";
@@ -247,7 +380,9 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                       </div>
                       {isToday && !isConfirmed && <span className="cal-today-dot" />}
                       {(isConfirmed || isTemplate) && (
-                        <span className="cal-cell-sub">08.00 WIB</span>
+                        <span className="cal-cell-sub">
+                          {schedule.time.split(" - ")[0]} WIB
+                        </span>
                       )}
                     </button>
                   );
@@ -273,7 +408,14 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
             <article className="card">
               <div className="card-header">
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      flexWrap: "wrap",
+                    }}
+                  >
                     <h2>Detail Jadwal Terpilih</h2>
                     <span
                       className={`soft-pill ${
@@ -341,7 +483,7 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                   <button
                     type="button"
                     className="btn-outline"
-                    onClick={() => window.open("https://maps.google.com", "_blank")}
+                    onClick={() => window.open(activeDetail.mapsUrl, "_blank")}
                   >
                     <Icon name="pin" size={15} />
                     <span>Lihat di Maps</span>
@@ -355,92 +497,94 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
             <article className="card">
               <div className="card-header-stack">
                 <h2>Jadwal Mendatang</h2>
-                <p>Sesi terjadwal berikutnya di posyandu</p>
+                <p>Sesi terjadwal langsung dari pengelolaan kader RW 03</p>
               </div>
 
-              <div className="upcoming-list">
-                {UPCOMING_LIST.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`upcoming-item ${item.type === "template" ? "is-template" : ""} ${
-                      selectedKey === item.id ? "is-active-item" : ""
-                    }`}
-                    onClick={() => {
-                      setMonthIdx(item.monthIdx);
-                      setSelectedKey(item.id);
-                    }}
-                  >
-                    <div
-                      className={`mini-date-badge ${
-                        item.type === "confirmed" ? "is-plum" : "is-yellow"
+              {upcomingList.length === 0 ? (
+                <div className="empty-table-state">
+                  <strong>Belum ada jadwal tersimpan</strong>
+                  <p>Jadwal bulanan akan muncul otomatis setelah ditambahkan oleh kader.</p>
+                </div>
+              ) : (
+                <div className="upcoming-list">
+                  {upcomingList.map((item) => (
+                    <button
+                      key={item.id_jadwal}
+                      type="button"
+                      className={`upcoming-item ${item.type === "template" ? "is-template" : ""} ${
+                        selectedKey === item.id ? "is-active-item" : ""
                       }`}
+                      onClick={() => {
+                        setMonthKey(item.monthKey);
+                        setSelectedKey(item.id);
+                      }}
                     >
-                      <span className="mini-month">{item.monthShort}</span>
-                      <span className="mini-day">{item.day}</span>
-                    </div>
-                    <div className="upcoming-info">
-                      <strong>{item.title}</strong>
-                      <span>{item.meta}</span>
-                    </div>
-                    <span
-                      className={`soft-pill ${
-                        item.type === "template" ? "is-yellow" : "is-plum"
-                      }`}
-                    >
-                      {item.countdown}
-                    </span>
-                  </button>
-                ))}
-              </div>
+                      <div
+                        className={`mini-date-badge ${
+                          item.type === "confirmed" ? "is-plum" : "is-yellow"
+                        }`}
+                      >
+                        <span className="mini-month">{item.monthShort}</span>
+                        <span className="mini-day">{item.day}</span>
+                      </div>
+                      <div className="upcoming-info">
+                        <strong>{item.title}</strong>
+                        <span>{item.meta}</span>
+                      </div>
+                      <span
+                        className={`soft-pill ${
+                          item.type === "template" ? "is-yellow" : "is-plum"
+                        }`}
+                      >
+                        {item.countdown}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </article>
 
             <article className="card">
               <div className="card-header">
                 <div>
                   <h2>Riwayat Jadwal</h2>
-                  <p className="card-subtext">Kunjungan yang sudah lewat &amp; status</p>
+                  <p className="card-subtext">
+                    Status kehadiran {activeChild.nama_balita} dari catatan kader
+                  </p>
                 </div>
                 <span style={{ color: "#94a3b8" }}>
                   <Icon name="history" size={17} />
                 </span>
               </div>
 
-              <div className="attendance-rate-box">
-                <div className="attendance-rate-head">
-                  <span>Tingkat Kehadiran Balita</span>
-                  <span>85% (5/6 Sesi)</span>
+              {visibleHistory.length === 0 ? (
+                <div className="empty-table-state" style={{ marginBottom: "14px" }}>
+                  <strong>Belum ada riwayat kehadiran</strong>
+                  <p>
+                    Riwayat akan terisi otomatis setelah kader mencatat presensi{" "}
+                    {activeChild.nama_balita}.
+                  </p>
                 </div>
-                <div className="progress-track" style={{ marginBottom: "7px" }}>
-                  <div className="progress-fill" style={{ width: "85%" }} />
-                </div>
-                <p style={{ fontSize: "11px", color: "#64748b" }}>
-                  Pertahankan kehadiran teratur untuk memantau status gizi &amp; stunting balita
-                  secara akurat.
-                </p>
-              </div>
-
-              <div className="history-card-list">
-                {visibleHistory.map((row) => (
-                  <div key={row.date} className="history-card-row">
-                    <div>
-                      <strong>{row.date}</strong>
-                      <small style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                        <Icon
-                          name={row.attended ? "check-circle" : "x-circle"}
-                          size={13}
-                        />
-                        {row.note}
-                      </small>
+              ) : (
+                <div className="history-card-list">
+                  {visibleHistory.map((row) => (
+                    <div key={row.id} className="history-card-row">
+                      <div>
+                        <strong>{row.date}</strong>
+                        <small style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                          <Icon name={row.attended ? "check-circle" : "x-circle"} size={13} />
+                          {row.note}
+                        </small>
+                      </div>
+                      <span className={`soft-pill ${row.attended ? "is-yellow" : "is-slate"}`}>
+                        {row.status}
+                      </span>
                     </div>
-                    <span className={`soft-pill ${row.attended ? "is-yellow" : "is-slate"}`}>
-                      {row.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
 
-              {HISTORY_LIST.length > 4 && (
+              {historyRows.length > 4 && (
                 <button
                   type="button"
                   className="card-footer-link"
@@ -450,11 +594,31 @@ export default function Jadwal({ user, onNavigate, onLogout }) {
                   <span>
                     {showAllHistory
                       ? "Tampilkan Lebih Sedikit"
-                      : `Lihat Selengkapnya (${HISTORY_LIST.length - 4} lainnya)`}
+                      : `Lihat Selengkapnya (${historyRows.length - 4} lainnya)`}
                   </span>
                   <span aria-hidden="true">{showAllHistory ? "↑" : "→"}</span>
                 </button>
               )}
+
+              <div className="attendance-rate-box">
+                <div className="attendance-rate-head">
+                  <span>Tingkat Kehadiran Balita</span>
+                  <span>
+                    {timeline.attendanceRate}% ({timeline.attendedCount}/{timeline.recordedCount}{" "}
+                    Sesi)
+                  </span>
+                </div>
+                <div className="progress-track" style={{ marginBottom: "7px" }}>
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${timeline.attendanceRate}%` }}
+                  />
+                </div>
+                <p style={{ fontSize: "11px", color: "#64748b" }}>
+                  Pertahankan kehadiran teratur untuk memantau status gizi &amp; stunting balita
+                  secara akurat.
+                </p>
+              </div>
             </article>
           </div>
         </div>

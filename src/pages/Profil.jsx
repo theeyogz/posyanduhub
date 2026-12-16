@@ -3,17 +3,21 @@ import HeroHeader from "../components/HeroHeader";
 import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
 import {
+  buildSparklineCoords,
   calculateAgeMonths,
   formatBirthDateIndo,
+  formatShortDateIndo,
   getChildOptionsForUser,
-  getLatestGrowthForChild,
+  getGrowthTimelineForChild,
 } from "../utils/toddlerHelpers";
 import "./Dashboard.css";
 
 export default function Profil({
   user,
+  schedules = [],
   toddlers = [],
   growthRecords = [],
+  notifications = [],
   onSelectChild,
   onUpdateUser,
   onNavigate,
@@ -45,7 +49,13 @@ export default function Profil({
 
   return (
     <div className="app-shell">
-      <HeroHeader activePage="profil" user={user} onNavigate={onNavigate} onLogout={onLogout}>
+      <HeroHeader
+        activePage="profil"
+        user={user}
+        notifications={notifications}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <div className="hero-left">
           <div className="hero-pill-badge">
             <Icon name="shield" size={14} />
@@ -178,8 +188,23 @@ export default function Profil({
                 {displayChildren.map((child) => {
                   const childTitle = child.nama_balita;
                   const ageMonths = calculateAgeMonths(child.tanggal_lahir);
-                  const latestGrowth = getLatestGrowthForChild(growthRecords, child.id_balita);
+                  const timeline = getGrowthTimelineForChild(
+                    growthRecords,
+                    schedules,
+                    child.id_balita
+                  );
+                  const latestGrowth = timeline.latestMeasured;
+                  const sparkCoords = buildSparklineCoords(timeline.measuredAsc, 360, 36);
+                  const sparkPath = sparkCoords
+                    .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x} ${pt.y}`)
+                    .join(" ");
                   const isOpen = openChildId === child.id_balita;
+                  const statusTone =
+                    latestGrowth?.status_gizi === "Naik" || latestGrowth?.status_gizi === "Baru"
+                      ? "is-green"
+                      : latestGrowth?.status_gizi === "Tidak naik"
+                      ? "is-yellow"
+                      : "is-slate";
                   return (
                     <div
                       key={child.id_balita}
@@ -211,9 +236,11 @@ export default function Profil({
                         </div>
 
                         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                          <span className="soft-pill is-green">
+                          <span className={`soft-pill ${statusTone}`}>
                             <Icon name="trending-up" size={13} />
-                            Pita Hijau (Normal)
+                            {latestGrowth?.status_gizi
+                              ? `KMS: ${latestGrowth.status_gizi}`
+                              : "Belum Ditimbang"}
                           </span>
                           <span style={{ color: "#64748b", display: "inline-flex" }}>
                             <Icon name={isOpen ? "chevron-up" : "chevron-down"} size={17} />
@@ -224,7 +251,10 @@ export default function Profil({
                       {isOpen && (
                         <div className="accordion-body">
                           <div style={{ fontSize: "11.5px", color: "#64748b" }}>
-                            Penimbangan Terakhir: 14 Nov
+                            Penimbangan Terakhir:{" "}
+                            {latestGrowth?.tanggal_kegiatan
+                              ? formatShortDateIndo(latestGrowth.tanggal_kegiatan)
+                              : "Belum ada catatan"}
                           </div>
 
                           <div className="mini-stat-2col" style={{ marginBottom: 0 }}>
@@ -252,34 +282,40 @@ export default function Profil({
 
                           <div className="sparkline-card" style={{ marginBottom: 0 }}>
                             <div className="sparkline-head">
-                              <span>Tren Penimbangan 6 Bulan Terakhir</span>
-                              <strong>Teratur 6/6 Hadir</strong>
+                              <span>Tren Penimbangan ({timeline.measuredAsc.length} Data)</span>
+                              <strong>
+                                Hadir {timeline.attendedCount}/{timeline.recordedCount} Sesi
+                              </strong>
                             </div>
-                            <svg viewBox="0 0 360 36" width="100%" height="36">
-                              <path
-                                d="M12 26 Q140 20 348 10"
-                                fill="none"
-                                stroke="#7d1d66"
-                                strokeWidth="2.8"
-                                strokeLinecap="round"
-                              />
-                              {[
-                                [80, 23],
-                                [165, 19],
-                                [255, 15],
-                                [348, 10],
-                              ].map(([x, y], i) => (
-                                <circle
-                                  key={i}
-                                  cx={x}
-                                  cy={y}
-                                  r={i === 3 ? 4.5 : 3.2}
-                                  fill={i === 3 ? "#facc15" : "#7d1d66"}
-                                  stroke={i === 3 ? "#7d1d66" : "#ffffff"}
-                                  strokeWidth="1.5"
+                            {sparkCoords.length > 0 ? (
+                              <svg viewBox="0 0 360 36" width="100%" height="36">
+                                <path
+                                  d={sparkPath}
+                                  fill="none"
+                                  stroke="#7d1d66"
+                                  strokeWidth="2.8"
+                                  strokeLinecap="round"
                                 />
-                              ))}
-                            </svg>
+                                {sparkCoords.map((pt, i) => {
+                                  const isLast = i === sparkCoords.length - 1;
+                                  return (
+                                    <circle
+                                      key={`${pt.x}-${i}`}
+                                      cx={pt.x}
+                                      cy={pt.y}
+                                      r={isLast ? 4.5 : 3.2}
+                                      fill={isLast ? "#facc15" : "#7d1d66"}
+                                      stroke={isLast ? "#7d1d66" : "#ffffff"}
+                                      strokeWidth="1.5"
+                                    />
+                                  );
+                                })}
+                              </svg>
+                            ) : (
+                              <p style={{ fontSize: "11.5px", color: "#64748b", padding: "6px 0" }}>
+                                Belum ada catatan penimbangan.
+                              </p>
+                            )}
                           </div>
 
                           <div style={{ display: "flex", justifyContent: "flex-end" }}>

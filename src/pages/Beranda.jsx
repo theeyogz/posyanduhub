@@ -3,23 +3,21 @@ import HeroHeader from "../components/HeroHeader";
 import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
 import {
+  buildSparklineCoords,
   calculateAgeMonths,
   getChildOptionsForUser,
-  getLatestGrowthForChild,
+  getCountdownLabel,
+  getDateBadgeParts,
+  getGrowthTimelineForChild,
+  getNextConfirmedSchedule,
   resolveActiveChild,
 } from "../utils/toddlerHelpers";
 import "./Dashboard.css";
 
-const INITIAL_BAWAAN = [
-  { id: "kia", label: "Buku KIA / KMS Fisik", badge: "check", checked: true },
-  { id: "kk", label: "Fotokopi KK / NIK Anak", badge: "Wajib", checked: false },
-  { id: "wadah", label: "Wadah Bersih Makan PMT", badge: "Bawa Sendiri", checked: false },
-];
-
 const AGENDA_ITEMS = [
   {
-    title: "Kapsul Vitamin A Merah",
-    desc: "Dosis 200.000 IU untuk daya tahan & mata",
+    title: "Kapsul Vitamin A",
+    desc: "Dosis sesuai usia untuk daya tahan & kesehatan mata",
     tone: "is-rose",
     icon: "pill",
   },
@@ -37,22 +35,19 @@ const AGENDA_ITEMS = [
   },
 ];
 
-const SESSION_RECOMMENDATIONS = [
-  { time: "08.00 - 09.00", desc: "sesi pagi (prioritas imunisasi)" },
-  { time: "09.00 - 11.00", desc: "sesi santai (timbang rutin & PMT)" },
-];
-
 export default function Beranda({
   user,
   schedules = [],
   toddlers = [],
   growthRecords = [],
   selectedChildId,
+  checklist = [],
+  onToggleChecklist,
+  notifications = [],
   onSelectChild,
   onNavigate,
   onLogout,
 }) {
-  const [bawaan, setBawaan] = useState(INITIAL_BAWAAN);
   const [calSaved, setCalSaved] = useState(false);
 
   const displayName = user?.name || "Bu Maria";
@@ -61,25 +56,49 @@ export default function Beranda({
   const childOptions = getChildOptionsForUser(toddlers, user);
   const activeChild = resolveActiveChild(childOptions, selectedChildId);
   const childFullName = activeChild.nama_balita;
-  const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir);
 
-  const nextSchedule =
-    schedules.find((s) => s.status_penetapan === "Dikonfirmasi") || schedules[0];
-  const latestGrowth = getLatestGrowthForChild(growthRecords, activeChild.id_balita);
+  const nextSchedule = getNextConfirmedSchedule(schedules);
+  const scheduleBadge = getDateBadgeParts(nextSchedule?.tanggal_kegiatan);
+  const countdownText = getCountdownLabel(nextSchedule?.tanggal_kegiatan);
+  const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir, nextSchedule?.tanggal_kegiatan);
 
-  const readyItems = bawaan.filter((i) => i.checked).length;
-  const totalItems = bawaan.length;
-  const progressPercent = (readyItems / totalItems) * 100;
+  const timeline = getGrowthTimelineForChild(growthRecords, schedules, activeChild.id_balita);
+  const latestGrowth = timeline.latestMeasured;
+  const sparkCoords = buildSparklineCoords(timeline.measuredAsc, 320, 58);
 
-  const toggleBawaan = (id) => {
-    setBawaan((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
-    );
-  };
+  const readyItems = checklist.filter((i) => i.checked).length;
+  const totalItems = checklist.length;
+  const progressPercent = totalItems > 0 ? (readyItems / totalItems) * 100 : 0;
+
+  const donutCircumference = 239;
+  const donutFilled = Math.round((timeline.attendanceRate / 100) * donutCircumference);
+
+  const heroStatusLabel =
+    nextSchedule?.status_hari_h === "Ditunda"
+      ? `Ditunda${nextSchedule.perkiraan_buka_baru ? ` ke ${nextSchedule.perkiraan_buka_baru} WIB` : ""}`
+      : nextSchedule?.status_hari_h === "Dibuka"
+      ? "Sedang Dibuka"
+      : nextSchedule?.status_hari_h === "Selesai"
+      ? "Sesi Selesai"
+      : countdownText === "Hari ini"
+      ? "Dibuka Hari Ini"
+      : `Dibuka ${countdownText}`;
+
+  const sparkPath = sparkCoords.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x} ${pt.y}`).join(" ");
+  const sparkAreaPath =
+    sparkCoords.length >= 2
+      ? `${sparkPath} L${sparkCoords[sparkCoords.length - 1].x} 54 L${sparkCoords[0].x} 54 Z`
+      : "";
 
   return (
     <div className="app-shell">
-      <HeroHeader activePage="beranda" user={user} onNavigate={onNavigate} onLogout={onLogout}>
+      <HeroHeader
+        activePage="beranda"
+        user={user}
+        notifications={notifications}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <div className="hero-left">
           <div className="hero-pill-badge">
             <Icon name="user" size={14} />
@@ -101,12 +120,12 @@ export default function Beranda({
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <Icon name="calendar" size={14} />
-                {nextSchedule?.tanggal_label || "Kamis, 15 Oktober 2026"}
+                {nextSchedule?.tanggal_label || "Belum ada jadwal fix"}
               </span>
               <span>&bull;</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <Icon name="clock" size={14} />
-                {nextSchedule?.waktu_mulai || "08.00"} WIB
+                {nextSchedule?.waktu_mulai || "08:00"} WIB
               </span>
               <span>&bull;</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
@@ -118,11 +137,7 @@ export default function Beranda({
           <div className="hero-cta-row">
             <span className="hero-meta-chip is-light">
               <span className="hero-pill-dot is-green" />
-              {nextSchedule?.status_hari_h === "Ditunda"
-                ? `Ditunda ke ${nextSchedule.perkiraan_buka_baru} WIB`
-                : nextSchedule?.status_hari_h === "Dibuka"
-                ? "Sedang Dibuka"
-                : "Dibuka 2 hari lagi"}
+              {heroStatusLabel}
             </span>
             <button
               type="button"
@@ -216,15 +231,15 @@ export default function Beranda({
 
             <div className="schedule-soft-box">
               <div className="date-badge">
-                <span className="date-month">OKT</span>
-                <span className="date-day">15</span>
-                <span className="date-weekday">Kamis</span>
+                <span className="date-month">{scheduleBadge.monthShort}</span>
+                <span className="date-day">{scheduleBadge.day}</span>
+                <span className="date-weekday">{scheduleBadge.weekday}</span>
               </div>
 
               <div>
                 <div className="schedule-info-title">
-                  <h3>{nextSchedule?.tanggal_label || "Kamis, 15 Oktober 2026"}</h3>
-                  <span className="soft-pill is-plum">2 hari lagi</span>
+                  <h3>{nextSchedule?.tanggal_label || scheduleBadge.fullDate}</h3>
+                  <span className="soft-pill is-plum">{countdownText}</span>
                 </div>
                 <p
                   className="schedule-meta"
@@ -232,7 +247,8 @@ export default function Beranda({
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                     <Icon name="clock" size={13} />
-                    {nextSchedule?.waktu_mulai || "08.00"} - {nextSchedule?.waktu_selesai || "11.00"} WIB
+                    {nextSchedule?.waktu_mulai || "08:00"} - {nextSchedule?.waktu_selesai || "11:00"}{" "}
+                    WIB
                   </span>
                   <span>|</span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
@@ -246,19 +262,23 @@ export default function Beranda({
             <div className="session-box">
               <span className="session-label">REKOMENDASI SESI KEDATANGAN</span>
               <div className="session-bullet-list">
-                {(nextSchedule?.sesi?.length
-                  ? nextSchedule.sesi.map((s) => ({
-                      time: `${s.jam_mulai} - ${s.jam_selesai}`,
-                      desc: `${s.nama_sesi.toLowerCase()}`,
-                    }))
-                  : SESSION_RECOMMENDATIONS
-                ).map((sesi) => (
-                  <p key={sesi.time} className="session-bullet-item">
-                    <span>
-                      <strong>{sesi.time}:</strong> {sesi.desc}
-                    </span>
+                {nextSchedule?.sesi?.length ? (
+                  nextSchedule.sesi.map((s) => (
+                    <p key={s.id_sesi} className="session-bullet-item">
+                      <span>
+                        <strong>
+                          {s.jam_mulai} - {s.jam_selesai}:
+                        </strong>{" "}
+                        {s.nama_sesi}
+                        {s.deskripsi ? ` (${s.deskripsi})` : ""}
+                      </span>
+                    </p>
+                  ))
+                ) : (
+                  <p className="session-bullet-item">
+                    <span>Belum ada rekomendasi sesi yang ditambahkan kader.</span>
                   </p>
-                ))}
+                )}
               </div>
             </div>
 
@@ -322,7 +342,8 @@ export default function Beranda({
               <div>
                 <div className="child-name">{childFullName}</div>
                 <p className="child-meta">
-                  {ageMonths} Bulan &bull; {activeChild.jenis_kelamin === "P" ? "Perempuan" : "Laki-laki"}
+                  {ageMonths} Bulan &bull;{" "}
+                  {activeChild.jenis_kelamin === "P" ? "Perempuan" : "Laki-laki"}
                 </p>
               </div>
             </div>
@@ -333,7 +354,9 @@ export default function Beranda({
                 <strong>{latestGrowth?.berat_badan_kg || "-"}</strong>{" "}
                 {latestGrowth?.berat_badan_kg && <small>kg</small>}
                 <div className="mini-stat-delta">
-                  {latestGrowth?.status_gizi ? `Status: ${latestGrowth.status_gizi}` : "Belum dicatat"}
+                  {latestGrowth?.status_gizi
+                    ? `Status: ${latestGrowth.status_gizi}`
+                    : "Belum dicatat"}
                 </div>
               </div>
               <div className="mini-stat-tile">
@@ -348,43 +371,45 @@ export default function Beranda({
 
             <div className="sparkline-card">
               <div className="sparkline-head">
-                <span>Tren Pertumbuhan 5 Bulan Terakhir</span>
+                <span>
+                  Tren Pertumbuhan ({timeline.measuredAsc.length} Pengukuran Tercatat)
+                </span>
               </div>
-              <svg
-                viewBox="0 0 320 58"
-                width="100%"
-                height="58"
-                aria-label="Grafik tren 5 bulan terakhir"
-              >
-                <path
-                  d="M15 44 C85 38, 165 28, 305 12 L305 32 C165 44, 85 50, 15 54 Z"
-                  fill="rgba(16, 185, 129, 0.24)"
-                />
-                <path
-                  d="M25 46 L95 40 L165 32 L235 24 L295 16"
-                  fill="none"
-                  stroke="#7d1d66"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                />
-                {[
-                  [25, 46],
-                  [95, 40],
-                  [165, 32],
-                  [235, 24],
-                  [295, 16],
-                ].map(([cx, cy], idx) => (
-                  <circle
-                    key={idx}
-                    cx={cx}
-                    cy={cy}
-                    r={idx === 4 ? 5 : 3.5}
-                    fill={idx === 4 ? "#facc15" : "#7d1d66"}
-                    stroke={idx === 4 ? "#7d1d66" : "#ffffff"}
-                    strokeWidth="2"
+              {sparkCoords.length > 0 ? (
+                <svg
+                  viewBox="0 0 320 58"
+                  width="100%"
+                  height="58"
+                  aria-label="Grafik tren pertumbuhan anak"
+                >
+                  {sparkAreaPath && <path d={sparkAreaPath} fill="rgba(16, 185, 129, 0.22)" />}
+                  <path
+                    d={sparkPath}
+                    fill="none"
+                    stroke="#7d1d66"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
                   />
-                ))}
-              </svg>
+                  {sparkCoords.map((pt, idx) => {
+                    const isLast = idx === sparkCoords.length - 1;
+                    return (
+                      <circle
+                        key={`${pt.x}-${idx}`}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isLast ? 5 : 3.5}
+                        fill={isLast ? "#facc15" : "#7d1d66"}
+                        stroke={isLast ? "#7d1d66" : "#ffffff"}
+                        strokeWidth="2"
+                      />
+                    );
+                  })}
+                </svg>
+              ) : (
+                <p style={{ fontSize: "12px", color: "#64748b", padding: "12px 0" }}>
+                  Belum ada catatan penimbangan dari kader untuk {childFullName}.
+                </p>
+              )}
             </div>
 
             <button
@@ -421,7 +446,7 @@ export default function Beranda({
             </div>
 
             <div className="checklist-stack">
-              {bawaan.map((item) => (
+              {checklist.map((item) => (
                 <label
                   key={item.id}
                   className={`checklist-row ${item.checked ? "is-checked" : ""}`}
@@ -430,7 +455,7 @@ export default function Beranda({
                     <input
                       type="checkbox"
                       checked={item.checked}
-                      onChange={() => toggleBawaan(item.id)}
+                      onChange={() => onToggleChecklist?.(item.id)}
                       className="custom-checkbox"
                     />
                     <span className="checklist-label">{item.label}</span>
@@ -458,7 +483,7 @@ export default function Beranda({
             </div>
 
             <p className="card-subtext" style={{ marginBottom: "8px" }}>
-              Konsistensi penimbangan &amp; pemantauan gizi tahun ini:
+              Konsistensi penimbangan {childFullName} dari catatan kader:
             </p>
 
             <div className="donut-row" style={{ marginBottom: 0 }}>
@@ -472,13 +497,13 @@ export default function Beranda({
                     fill="none"
                     stroke="#7d1d66"
                     strokeWidth="11"
-                    strokeDasharray="215 239"
+                    strokeDasharray={`${donutFilled} ${donutCircumference}`}
                     strokeLinecap="round"
                     transform="rotate(-90 50 50)"
                   />
                 </svg>
                 <div className="donut-center">
-                  <strong>90%</strong>
+                  <strong>{timeline.attendanceRate}%</strong>
                 </div>
               </div>
 
@@ -486,19 +511,19 @@ export default function Beranda({
                 <div className="donut-legend-item">
                   <span className="dot-swatch" style={{ backgroundColor: "#7d1d66" }} />
                   <span>
-                    <strong>9</strong> Bulan Hadir
+                    <strong>{timeline.attendedCount}</strong> Sesi Hadir
                   </span>
                 </div>
                 <div className="donut-legend-item">
                   <span className="dot-swatch" style={{ backgroundColor: "#cbd5e1" }} />
                   <span>
-                    <strong>1</strong> Izin Sakit
+                    <strong>{timeline.absentCount}</strong> Absen / Izin
                   </span>
                 </div>
                 <div className="donut-legend-item">
                   <span className="dot-swatch" style={{ backgroundColor: "#e2b8d5" }} />
                   <span>
-                    <strong>2</strong> Sesi Tersisa
+                    <strong>{timeline.remainingSchedules}</strong> Sesi Tersisa
                   </span>
                 </div>
               </div>

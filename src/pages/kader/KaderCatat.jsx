@@ -139,12 +139,15 @@ function evaluateGrowth({ toddler, activeSchedule, schedules, growthRecords, inp
 
 export default function KaderCatat({
   user,
+  users = [],
   schedules,
   toddlers,
   growthRecords,
   immunizations,
+  notifications = [],
   onSaveGrowth,
   onAddImmunization,
+  onDeleteImmunization,
   onNavigate,
   onLogout,
 }) {
@@ -177,12 +180,13 @@ export default function KaderCatat({
 
   const [immForm, setImmForm] = useState({
     nama_imunisasi: "",
-    tanggal_diberikan: "2026-10-15",
+    tanggal_diberikan: schedules[0]?.tanggal_kegiatan || "2026-10-15",
     catatan_kipi: "",
   });
 
   const activeSchedule = schedules.find((s) => s.id_jadwal === Number(selectedScheduleId));
   const activeToddler = toddlers.find((t) => t.id_balita === Number(selectedToddlerId));
+  const activeMother = users.find((u) => u.id_pengguna === activeToddler?.id_ibu);
 
   const autoEval = evaluateGrowth({
     toddler: activeToddler,
@@ -208,6 +212,10 @@ export default function KaderCatat({
   const handleSelectSchedule = (scheduleId) => {
     setSelectedScheduleId(scheduleId);
     syncGrowthForm(scheduleId, selectedToddlerId);
+    const nextSch = schedules.find((s) => s.id_jadwal === Number(scheduleId));
+    if (nextSch?.tanggal_kegiatan) {
+      setImmForm((prev) => ({ ...prev, tanggal_diberikan: nextSch.tanggal_kegiatan }));
+    }
   };
 
   const handleSelectToddler = (toddlerId) => {
@@ -290,7 +298,13 @@ export default function KaderCatat({
 
   return (
     <div className="app-shell">
-      <HeroHeader activePage="kader-catat" user={user} onNavigate={onNavigate} onLogout={onLogout}>
+      <HeroHeader
+        activePage="kader-catat"
+        user={user}
+        notifications={notifications}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <div className="hero-left">
           <h1 className="hero-title">Catat Layanan Posyandu</h1>
           <p className="hero-subtitle">
@@ -507,7 +521,7 @@ export default function KaderCatat({
                 <p>
                   NIK {activeToddler?.nik || "-"} &bull; Usia {autoEval.ageMonths} bulan
                 </p>
-                <span>Ibu / Wali: {activeToddler?.id_ibu === 2 ? "Ibu Siti" : "Ibu Maria"}</span>
+                <span>Ibu / Wali: {activeMother?.name || "-"}</span>
               </div>
 
             <div className="accordion-card">
@@ -714,13 +728,28 @@ export default function KaderCatat({
                             borderRadius: "10px",
                             backgroundColor: "#f8fafc",
                             fontSize: "12.5px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: "10px",
                           }}
                         >
-                          <strong style={{ display: "block" }}>{item.nama_imunisasi}</strong>
-                          <span style={{ color: "#64748b" }}>
-                            {item.tanggal_diberikan}
-                            {item.catatan_kipi ? ` • ${item.catatan_kipi}` : ""}
-                          </span>
+                          <div>
+                            <strong style={{ display: "block" }}>{item.nama_imunisasi}</strong>
+                            <span style={{ color: "#64748b" }}>
+                              {item.tanggal_diberikan}
+                              {item.catatan_kipi ? ` • ${item.catatan_kipi}` : ""}
+                            </span>
+                          </div>
+                          {onDeleteImmunization && (
+                            <button
+                              type="button"
+                              className="text-danger-btn"
+                              onClick={() => onDeleteImmunization(item.id_riwayat)}
+                            >
+                              Hapus
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>

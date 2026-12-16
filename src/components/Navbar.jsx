@@ -72,7 +72,7 @@ function NavIcon({ id }) {
   }
 }
 
-export default function Navbar({ activePage, onNavigate, onLogout, user }) {
+export default function Navbar({ activePage, onNavigate, onLogout, user, notifications = [] }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -238,38 +238,32 @@ export default function Navbar({ activePage, onNavigate, onLogout, user }) {
                     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
-                  <span className="notif-dot" />
+                  {notifications.length > 0 && <span className="notif-dot" />}
                 </span>
                 <span>Notifikasi RW 03</span>
               </span>
-              <span className="notif-count-badge">2</span>
+              <span className="notif-count-badge">{notifications.length}</span>
             </button>
 
             {notifOpen && (
               <div className="notif-dropdown">
                 <p className="notif-dropdown-title">Notifikasi RW 03</p>
-                {isKader ? (
-                  <>
-                    <div className="notif-item">
-                      <strong>Posyandu Rutin Oktober 2026</strong>
-                      <span>Jadwal terkonfirmasi untuk Kamis, 15 Okt pukul 08.00 WIB.</span>
-                    </div>
-                    <div className="notif-item" style={{ marginBottom: 0 }}>
-                      <strong>Prediksi November 2026</strong>
-                      <span>1 jadwal bulanan menunggu konfirmasi fix kader.</span>
-                    </div>
-                  </>
+                {notifications.length === 0 ? (
+                  <div className="notif-item" style={{ marginBottom: 0 }}>
+                    <strong>Tidak ada notifikasi baru</strong>
+                    <span>Semua agenda posyandu RW 03 sudah terkendali.</span>
+                  </div>
                 ) : (
-                  <>
-                    <div className="notif-item">
-                      <strong>2 Hari Menuju Posyandu!</strong>
-                      <span>Kamis, 15 Okt 2026 • Balai Pertemuan RW 03.</span>
+                  notifications.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="notif-item"
+                      style={{ marginBottom: idx === notifications.length - 1 ? 0 : undefined }}
+                    >
+                      <strong>{item.title}</strong>
+                      <span>{item.desc}</span>
                     </div>
-                    <div className="notif-item" style={{ marginBottom: 0 }}>
-                      <strong>Bulan Vitamin A Oktober</strong>
-                      <span>Siapkan Buku KIA/KMS fisik sebelum berangkat.</span>
-                    </div>
-                  </>
+                  ))
                 )}
               </div>
             )}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import HeroHeader from "../../components/HeroHeader";
 import AppFooter from "../../components/AppFooter";
 import Icon from "../../components/Icon";
+import { getDateBadgeParts } from "../../utils/toddlerHelpers";
 import "../Dashboard.css";
 
 const HARI_H_OPTIONS = ["Belum dibuka", "Dibuka", "Ditunda", "Selesai"];
@@ -19,6 +20,7 @@ export default function KaderBeranda({
   toddlers,
   schedules,
   growthRecords,
+  notifications = [],
   onUpdateSchedule,
   onNavigate,
   onLogout,
@@ -31,7 +33,11 @@ export default function KaderBeranda({
   const [savedNotice, setSavedNotice] = useState(false);
 
   const ibuCount = users.filter((u) => u.role === "ibu").length;
-  const unconfirmedCount = schedules.filter((s) => s.status_penetapan !== "Dikonfirmasi").length;
+  const unconfirmedSchedules = schedules.filter((s) => s.status_penetapan !== "Dikonfirmasi");
+  const unconfirmedCount = unconfirmedSchedules.length;
+  const nextPredictionLabel = unconfirmedSchedules[0]?.tanggal_kegiatan
+    ? getDateBadgeParts(unconfirmedSchedules[0].tanggal_kegiatan).monthYear
+    : "Semua Fix";
   const recordedCount = activeSchedule
     ? growthRecords.filter((g) => g.id_jadwal === activeSchedule.id_jadwal).length
     : 0;
@@ -66,6 +72,7 @@ export default function KaderBeranda({
       <HeroHeader
         activePage="kader-beranda"
         user={user}
+        notifications={notifications}
         onNavigate={onNavigate}
         onLogout={onLogout}
         hasOverlap
@@ -160,9 +167,9 @@ export default function KaderBeranda({
             <div className="kpi-bottom">
               <span className="soft-pill is-yellow">
                 <Icon name="clock" size={12} />
-                November 2026
+                {nextPredictionLabel}
               </span>
-              <span>Perlu Review</span>
+              <span>{unconfirmedCount > 0 ? "Perlu Review" : "Terkonfirmasi"}</span>
             </div>
           </article>
         </section>

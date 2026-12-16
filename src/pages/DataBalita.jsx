@@ -3,174 +3,101 @@ import HeroHeader from "../components/HeroHeader";
 import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
 import {
+  buildAttendanceYearLog,
+  buildKmsChartPoints,
   calculateAgeMonths,
+  formatShortDateIndo,
   getChildOptionsForUser,
-  getLatestGrowthForChild,
+  getGrowthTimelineForChild,
   maskNik,
   resolveActiveChild,
 } from "../utils/toddlerHelpers";
 import "./Dashboard.css";
 
-const ATTENDANCE_LOG = [
-  { month: "Jan", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Feb", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Mar", status: "susulan", symbol: "!", text: "Susulan" },
-  { month: "Apr", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Mei", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Jun", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Jul", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Agu", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Sep", status: "absen", symbol: "-", text: "Absen" },
-  { month: "Okt", status: "hadir", icon: "check", text: "Hadir" },
-  { month: "Nov", status: "belum", symbol: "•", text: "Belum" },
-  { month: "Des", status: "belum", symbol: "•", text: "Belum" },
-];
-
-const VISIT_HISTORY = [
-  {
-    date: "12 Feb 2026",
-    age: "14 Bulan",
-    bbTb: "9.8 kg / 78 cm",
-    statusLabel: "N (Naik Sesuai)",
-    pmt: "Bubur Kacang Ijo + Telur Rebus",
-    pmtSub: "Kapsul Vitamin A Merah",
-    note: "Motorik sangat lincah, sudah mulai berjalan mandiri. Lanjutkan menu seimbang.",
-  },
-  {
-    date: "12 Jan 2026",
-    age: "13 Bulan",
-    bbTb: "9.4 kg / 77 cm",
-    statusLabel: "N (Naik Sesuai)",
-    pmt: "Puding Kelor & Biskuit Balita",
-    pmtSub: "",
-    note: "Pemberian ASI dilanjutkan hingga usia 2 tahun diselingi makanan keluarga.",
-  },
-  {
-    date: "10 Des 2025",
-    age: "12 Bulan",
-    bbTb: "9.1 kg / 76 cm",
-    statusLabel: "N (Naik Sesuai)",
-    pmt: "Nasi Tim Hati Ayam Sayur",
-    pmtSub: "",
-    note: "Evaluasi tumbuh kembang 1 tahun lengkap. Respon bahasa aktif mengucap mama/papa.",
-  },
-  {
-    date: "11 Nov 2025",
-    age: "11 Bulan",
-    bbTb: "8.7 kg / 74.5 cm",
-    statusLabel: "N (Naik Sesuai)",
-    pmt: "Sup Ikan Kembung Tahu",
-    pmtSub: "",
-    note: "Nafsu makan stabil. Ingatkan jadwal imunisasi campak bulan depan.",
-  },
-];
-
-const DEFAULT_IMMUNIZATIONS = [
-  {
-    id: "hb0",
-    vaksin: "Hepatitis B (HB-0)",
-    tanggal: "15 Des 2024",
-    usia: "0 Bulan (24 jam lahir)",
-    catatan: "Diberikan di Rumah Sakit Bersalin, paha kanan.",
-  },
-  {
-    id: "bcg",
-    vaksin: "BCG & Polio Tetes 1",
-    tanggal: "12 Jan 2025",
-    usia: "1 Bulan",
-    catatan: "Scar BCG terbentuk baik di lengan kanan atas.",
-  },
-  {
-    id: "dpt1",
-    vaksin: "DPT-HB-Hib 1, Polio 2 & PCV 1",
-    tanggal: "10 Feb 2025",
-    usia: "2 Bulan",
-    catatan: "Reaksi demam ringan 1 hari, tertangani paracetamol.",
-  },
-  {
-    id: "dpt2",
-    vaksin: "DPT-HB-Hib 2, Polio 3 & PCV 2",
-    tanggal: "11 Mar 2025",
-    usia: "3 Bulan",
-    catatan: "Kondisi sehat tanpa keluhan ikutan (KIPI).",
-  },
-  {
-    id: "dpt3",
-    vaksin: "DPT-HB-Hib 3, Polio 4 & IPV",
-    tanggal: "14 Apr 2025",
-    usia: "4 Bulan",
-    catatan: "Imunisasi dasar lengkap tahap bayi awal.",
-  },
-  {
-    id: "mr",
-    vaksin: "Campak-Rubella (MR)",
-    tanggal: "15 Sep 2025",
-    usia: "9 Bulan",
-    catatan: "Imunisasi MR primer tuntas di Posyandu Melati.",
-  },
-];
-
-const WEIGHT_POINTS = [
-  { age: "0 bln", val: "3.4 kg", delta: "Lahir", x: 55, y: 190 },
-  { age: "2 bln", val: "5.2 kg", delta: "+900 gr", x: 118, y: 158 },
-  { age: "4 bln", val: "6.6 kg", delta: "+700 gr", x: 181, y: 129 },
-  { age: "6 bln", val: "7.6 kg", delta: "+500 gr", x: 244, y: 109 },
-  { age: "8 bln", val: "8.3 kg", delta: "+350 gr", x: 307, y: 97 },
-  { age: "10 bln", val: "8.9 kg", delta: "+300 gr", x: 370, y: 88 },
-  { age: "12 bln", val: "9.4 kg", delta: "+300 gr", x: 433, y: 80 },
-  { age: "14 bln", val: "9.8 kg", delta: "+400 gr", x: 496, y: 71 },
-];
-
-const HEIGHT_POINTS = [
-  { age: "0 bln", val: "50.0 cm", delta: "Lahir", x: 55, y: 188 },
-  { age: "2 bln", val: "58.2 cm", delta: "+4.1 cm", x: 118, y: 162 },
-  { age: "4 bln", val: "64.0 cm", delta: "+2.9 cm", x: 181, y: 140 },
-  { age: "6 bln", val: "67.8 cm", delta: "+1.9 cm", x: 244, y: 122 },
-  { age: "8 bln", val: "71.0 cm", delta: "+1.6 cm", x: 307, y: 107 },
-  { age: "10 bln", val: "74.0 cm", delta: "+1.5 cm", x: 370, y: 93 },
-  { age: "12 bln", val: "76.5 cm", delta: "+1.2 cm", x: 433, y: 82 },
-  { age: "14 bln", val: "78.0 cm", delta: "+1.0 cm", x: 496, y: 73 },
-];
+function getStatusPillClass(statusGizi, statusPresensi) {
+  if (statusPresensi === "Absen") return "is-absen";
+  if (statusGizi === "Naik") return "is-naik";
+  if (statusGizi === "Tidak naik") return "is-tidak-naik";
+  if (statusGizi === "Baru") return "is-baru";
+  return "is-absen";
+}
 
 export default function DataBalita({
   user,
+  schedules = [],
   toddlers = [],
   growthRecords = [],
   immunizations = [],
   selectedChildId,
+  notifications = [],
   onNavigate,
   onLogout,
 }) {
   const childOptions = getChildOptionsForUser(toddlers, user);
 
   const [chartTab, setChartTab] = useState("bb");
-  const [activePointIdx, setActivePointIdx] = useState(7);
+  const [activePointIdx, setActivePointIdx] = useState(0);
   const [showImmunization, setShowImmunization] = useState(true);
+  const [showAllVisits, setShowAllVisits] = useState(false);
 
   const activeChild = resolveActiveChild(childOptions, selectedChildId ?? childOptions[0].id_balita);
   const fullName = activeChild.nama_balita;
   const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir);
-  const latestGrowth = getLatestGrowthForChild(growthRecords, activeChild.id_balita);
 
-  const extraImms = immunizations
+  const timeline = getGrowthTimelineForChild(growthRecords, schedules, activeChild.id_balita);
+  const latestGrowth = timeline.latestMeasured;
+
+  const childImmunizations = immunizations
     .filter((im) => im.id_balita === activeChild.id_balita)
+    .sort((a, b) => (b.tanggal_diberikan || "").localeCompare(a.tanggal_diberikan || ""))
     .map((im) => ({
       id: im.id_riwayat,
       vaksin: im.nama_imunisasi,
-      tanggal: im.tanggal_diberikan,
-      usia: `${ageMonths} Bulan`,
+      tanggalIso: im.tanggal_diberikan,
+      tanggal: formatShortDateIndo(im.tanggal_diberikan),
+      usia: `${calculateAgeMonths(activeChild.tanggal_lahir, im.tanggal_diberikan)} Bulan`,
       catatan: im.catatan_kipi || "Dicatat oleh kader posyandu.",
     }));
 
-  const combinedImmunizations = [...DEFAULT_IMMUNIZATIONS, ...extraImms];
-  const chartPoints = chartTab === "bb" ? WEIGHT_POINTS : HEIGHT_POINTS;
-  const activePt = chartPoints[activePointIdx] || chartPoints[chartPoints.length - 1];
+  const latestImm = childImmunizations[0] || null;
+  const chartPoints = buildKmsChartPoints(timeline.measuredAsc, activeChild, chartTab);
+  const safePointIdx = Math.min(activePointIdx, Math.max(0, chartPoints.length - 1));
+  const activePt = chartPoints[safePointIdx] || null;
+
+  const attendanceLog = buildAttendanceYearLog(growthRecords, schedules, activeChild.id_balita, 2026);
+
+  const visitHistory = timeline.recordsDesc.map((rec) => ({
+    id: rec.id_catatan,
+    date: rec.tanggal_kegiatan ? formatShortDateIndo(rec.tanggal_kegiatan) : rec.tanggal_label,
+    age: `${calculateAgeMonths(activeChild.tanggal_lahir, rec.tanggal_kegiatan)} Bulan`,
+    bbTb:
+      rec.status_presensi !== "Absen" && rec.berat_badan_kg
+        ? `${rec.berat_badan_kg} kg / ${rec.tinggi_badan_cm || "-"} cm`
+        : "-",
+    statusLabel:
+      rec.status_presensi === "Absen" ? "Absen" : rec.status_gizi || "-",
+    statusClass: getStatusPillClass(rec.status_gizi, rec.status_presensi),
+    pmt: rec.tindakan_layanan || "-",
+    note: rec.catatan_kader || "-",
+  }));
+
+  const visibleVisits = showAllVisits ? visitHistory : visitHistory.slice(0, 4);
+
+  const allActionText = timeline.recordsAsc
+    .map((r) => (r.tindakan_layanan || "").toLowerCase())
+    .join(" ");
+  const allImmText = childImmunizations.map((i) => (i.vaksin || "").toLowerCase()).join(" ");
+
+  const hasVitA = allActionText.includes("vitamin a") || allImmText.includes("vitamin a");
+  const hasObatCacing = allActionText.includes("obat cacing");
+  const hasMr = allImmText.includes("campak") || allImmText.includes("mr");
 
   return (
     <div className="app-shell">
       <HeroHeader
         activePage="data-balita"
         user={user}
+        notifications={notifications}
         onNavigate={onNavigate}
         onLogout={onLogout}
         hasOverlap
@@ -187,7 +114,12 @@ export default function DataBalita({
               <div className="hero-balita-name-row">
                 <h1>{fullName}</h1>
                 <span className="hero-tag-yellow">{ageMonths} Bulan</span>
-                <span className="hero-tag-green">&bull; Tumbuh Kembang Prima</span>
+                <span className="hero-tag-green">
+                  &bull;{" "}
+                  {latestGrowth?.status_gizi
+                    ? `Status KMS: ${latestGrowth.status_gizi}`
+                    : "Belum Ditimbang"}
+                </span>
               </div>
               <p
                 style={{
@@ -208,7 +140,7 @@ export default function DataBalita({
                 <span>&bull;</span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                   <Icon name="pin" size={14} />
-                  Posyandu Melati RW 03
+                  Posyandu RW 03
                 </span>
               </p>
             </div>
@@ -252,22 +184,28 @@ export default function DataBalita({
               <span style={{ color: "#2563eb", fontWeight: 700 }}>
                 {latestGrowth?.tinggi_badan_cm ? "Tercatat posyandu" : "Belum dicatat"}
               </span>
-              <span className="soft-pill is-blue">&bull; Normal / Ideal</span>
+              <span className="soft-pill is-blue">&bull; Antropometri</span>
             </div>
           </article>
 
           <article className="kpi-card is-plum">
             <div className="kpi-top">
-              <span className="kpi-label">STATUS GIZI (WHO)</span>
+              <span className="kpi-label">STATUS KMS (KBM)</span>
               <span className="kpi-icon-badge is-plum">
                 <Icon name="shield" size={16} />
               </span>
             </div>
             <div className="kpi-metric-row">
-              <span className="kpi-number is-plum">Gizi Baik</span>
+              <span className="kpi-number is-plum">
+                {latestGrowth?.status_gizi || "Belum Ada"}
+              </span>
             </div>
             <div className="kpi-bottom">
-              <span>Z-Score: +0.24 SD</span>
+              <span>
+                {latestGrowth?.target_kbm_gram
+                  ? `Target KBM: +${latestGrowth.target_kbm_gram} gr`
+                  : "Menunggu penimbangan"}
+              </span>
               <span className="soft-pill is-plum">&bull; Standar Kemenkes</span>
             </div>
           </article>
@@ -280,13 +218,21 @@ export default function DataBalita({
               </span>
             </div>
             <div className="kpi-metric-row">
-              <span className="kpi-number is-sm">DPT-HB-Hib 3 &amp; Polio 4</span>
+              <span className="kpi-number is-sm">
+                {latestImm ? latestImm.vaksin : "Belum tercatat"}
+              </span>
             </div>
             <div className="kpi-bottom">
-              <span>12 Feb 2026</span>
-              <span className="soft-pill is-green">
-                <Icon name="check" size={11} strokeWidth={2.5} />
-                Lengkap Usia
+              <span>{latestImm ? latestImm.tanggal : "Menunggu input kader"}</span>
+              <span className={`soft-pill ${latestImm ? "is-green" : "is-slate"}`}>
+                {latestImm ? (
+                  <>
+                    <Icon name="check" size={11} strokeWidth={2.5} />
+                    Tercatat
+                  </>
+                ) : (
+                  "Kosong"
+                )}
               </span>
             </div>
           </article>
@@ -303,7 +249,8 @@ export default function DataBalita({
                   <h2>Grafik Pertumbuhan KMS &amp; Standar WHO</h2>
                 </div>
                 <p className="card-subtext" style={{ marginLeft: "40px" }}>
-                  Pemantauan trajektori penambahan bobot dan tinggi badan usia 0 hingga 24 bulan.
+                  Trajektori riil berdasarkan catatan penimbangan kader ({chartPoints.length} titik
+                  pengukuran).
                 </p>
               </div>
 
@@ -312,7 +259,10 @@ export default function DataBalita({
                   type="button"
                   className={`chart-toggle-btn ${chartTab === "bb" ? "is-active" : ""}`}
                   style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-                  onClick={() => setChartTab("bb")}
+                  onClick={() => {
+                    setChartTab("bb");
+                    setActivePointIdx(0);
+                  }}
                 >
                   <Icon name="scale" size={14} />
                   <span>Berat Badan (BB/U)</span>
@@ -321,7 +271,10 @@ export default function DataBalita({
                   type="button"
                   className={`chart-toggle-btn ${chartTab === "tb" ? "is-active" : ""}`}
                   style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-                  onClick={() => setChartTab("tb")}
+                  onClick={() => {
+                    setChartTab("tb");
+                    setActivePointIdx(0);
+                  }}
                 >
                   <Icon name="ruler" size={14} />
                   <span>Tinggi Badan (TB/U)</span>
@@ -382,14 +335,16 @@ export default function DataBalita({
                   strokeDasharray="4 4"
                 />
 
-                <polyline
-                  fill="none"
-                  stroke="#7d1d66"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={chartPoints.map((p) => `${p.x},${p.y}`).join(" ")}
-                />
+                {chartPoints.length >= 2 && (
+                  <polyline
+                    fill="none"
+                    stroke="#7d1d66"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={chartPoints.map((p) => `${p.x},${p.y}`).join(" ")}
+                  />
+                )}
 
                 {[
                   ["0 bln", 55],
@@ -411,18 +366,18 @@ export default function DataBalita({
                     y="230"
                     textAnchor="middle"
                     fontSize="10.5"
-                    fontWeight={label === activePt.age ? "800" : "600"}
-                    fill={label === activePt.age ? "#7d1d66" : "#64748b"}
+                    fontWeight={activePt && label === activePt.age ? "800" : "600"}
+                    fill={activePt && label === activePt.age ? "#7d1d66" : "#64748b"}
                   >
                     {label}
                   </text>
                 ))}
 
                 {chartPoints.map((pt, idx) => {
-                  const isActive = idx === activePointIdx;
+                  const isActive = idx === safePointIdx;
                   return (
                     <g
-                      key={pt.age}
+                      key={`${pt.age}-${idx}`}
                       style={{ cursor: "pointer" }}
                       onClick={() => setActivePointIdx(idx)}
                       onMouseEnter={() => setActivePointIdx(idx)}
@@ -442,17 +397,26 @@ export default function DataBalita({
                   );
                 })}
 
-                <g
-                  transform={`translate(${Math.min(640, Math.max(40, activePt.x - 68))}, ${Math.max(8, activePt.y - 54)})`}
-                >
-                  <rect width="136" height="40" rx="10" fill="#4b123f" />
-                  <text x="68" y="16" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fde047">
-                    Usia {activePt.age.replace("bln", "Bulan")}
-                  </text>
-                  <text x="68" y="31" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#ffffff">
-                    {activePt.val} ({activePt.delta})
-                  </text>
-                </g>
+                {activePt ? (
+                  <g
+                    transform={`translate(${Math.min(640, Math.max(40, activePt.x - 68))}, ${Math.max(8, activePt.y - 54)})`}
+                  >
+                    <rect width="144" height="42" rx="10" fill="#4b123f" />
+                    <text x="72" y="16" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fde047">
+                      Usia {activePt.age.replace("bln", "Bln")} &bull; {activePt.dateLabel}
+                    </text>
+                    <text x="72" y="32" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#ffffff">
+                      {activePt.val} ({activePt.delta})
+                    </text>
+                  </g>
+                ) : (
+                  <g transform="translate(275, 96)">
+                    <rect width="270" height="44" rx="12" fill="#ffffff" stroke="#e2e8f0" />
+                    <text x="135" y="26" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#64748b">
+                      Belum ada data penimbangan dari kader
+                    </text>
+                  </g>
+                )}
               </svg>
             </div>
           </article>
@@ -464,7 +428,7 @@ export default function DataBalita({
             </div>
 
             <div className="month-log-grid">
-              {ATTENDANCE_LOG.map((m) => (
+              {attendanceLog.map((m) => (
                 <div key={m.month} className={`month-tile is-${m.status}`}>
                   <span className="month-name">{m.month}</span>
                   <span className="month-symbol">
@@ -495,58 +459,79 @@ export default function DataBalita({
                   </span>
                   <h2>Riwayat Kunjungan &amp; Pengukuran Posyandu</h2>
                 </div>
-                <span className="card-subtext">4 Kunjungan Terakhir</span>
+                <span className="card-subtext">{visitHistory.length} Pencatatan</span>
               </div>
 
-              <div className="table-responsive">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>TANGGAL / USIA</th>
-                      <th style={{ whiteSpace: "nowrap" }}>BB / TB</th>
-                      <th style={{ width: "1%", whiteSpace: "nowrap", padding: "11px 8px" }}>STATUS KMS</th>
-                      <th>PMT &amp; SUPLEMEN</th>
-                      <th>CATATAN KADER / BIDAN</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {VISIT_HISTORY.map((row) => (
-                      <tr key={row.date}>
-                        <td>
-                          <div className="fw-bold">{row.date}</div>
-                          <div className="card-subtext" style={{ fontSize: "11.5px", marginTop: 0 }}>
-                            {row.age}
-                          </div>
-                        </td>
-                        <td className="fw-bold" style={{ whiteSpace: "nowrap" }}>{row.bbTb}</td>
-                        <td style={{ width: "1%", whiteSpace: "nowrap", padding: "13px 8px" }}>
-                          <span className="status-pill is-naik">&bull; {row.statusLabel}</span>
-                        </td>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{row.pmt}</div>
-                          {row.pmtSub && (
-                            <div style={{ fontSize: "11px", color: "var(--plum-primary)", fontWeight: 700 }}>
-                              {row.pmtSub}
-                            </div>
-                          )}
-                        </td>
-                        <td style={{ color: "#475569", fontSize: "12px" }}>{row.note}</td>
+              {visitHistory.length === 0 ? (
+                <div className="empty-table-state">
+                  <strong>Belum ada riwayat penimbangan</strong>
+                  <p>
+                    Hasil pengukuran BB/TB dan catatan kader untuk {fullName} akan langsung muncul
+                    di tabel ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>TANGGAL / USIA</th>
+                        <th style={{ whiteSpace: "nowrap" }}>BB / TB</th>
+                        <th style={{ width: "1%", whiteSpace: "nowrap", padding: "11px 8px" }}>
+                          STATUS KMS
+                        </th>
+                        <th>PMT &amp; SUPLEMEN</th>
+                        <th>CATATAN KADER / BIDAN</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {visibleVisits.map((row) => (
+                        <tr key={row.id}>
+                          <td>
+                            <div className="fw-bold">{row.date}</div>
+                            <div className="card-subtext" style={{ fontSize: "11.5px", marginTop: 0 }}>
+                              {row.age}
+                            </div>
+                          </td>
+                          <td className="fw-bold" style={{ whiteSpace: "nowrap" }}>
+                            {row.bbTb}
+                          </td>
+                          <td style={{ width: "1%", whiteSpace: "nowrap", padding: "13px 8px" }}>
+                            <span className={`status-pill ${row.statusClass}`}>
+                              &bull; {row.statusLabel}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{row.pmt}</div>
+                          </td>
+                          <td style={{ color: "#475569", fontSize: "12px" }}>{row.note}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               <div
                 className="card-footer-link"
                 style={{ paddingTop: "12px", borderTop: "1px solid var(--border-soft)" }}
               >
                 <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 500 }}>
-                  Menampilkan 4 dari 14 total pencatatan
+                  Menampilkan {visibleVisits.length} dari {visitHistory.length} total pencatatan
                 </span>
-                <button type="button" className="card-link" onClick={() => onNavigate("kunjungan")}>
-                  Lihat Semua Kunjungan (KMS Lengkap) &rarr;
-                </button>
+                {visitHistory.length > 4 ? (
+                  <button
+                    type="button"
+                    className="card-link"
+                    onClick={() => setShowAllVisits((prev) => !prev)}
+                  >
+                    {showAllVisits ? "Tampilkan 4 Terakhir" : "Lihat Semua Pencatatan →"}
+                  </button>
+                ) : (
+                  <button type="button" className="card-link" onClick={() => onNavigate("jadwal")}>
+                    Lihat Jadwal Posyandu &rarr;
+                  </button>
+                )}
               </div>
             </article>
 
@@ -578,14 +563,24 @@ export default function DataBalita({
                         marginBottom: "3px",
                       }}
                     >
-                      <strong style={{ fontSize: "13.5px" }}>Vitamin A Merah</strong>
-                      <span className="soft-pill is-green">
-                        <Icon name="check" size={11} strokeWidth={2.5} />
-                        Selesai
+                      <strong style={{ fontSize: "13.5px" }}>
+                        {ageMonths >= 12 ? "Vitamin A Merah" : "Vitamin A Biru"}
+                      </strong>
+                      <span className={`soft-pill ${hasVitA ? "is-green" : "is-plum"}`}>
+                        {hasVitA ? (
+                          <>
+                            <Icon name="check" size={11} strokeWidth={2.5} />
+                            Selesai
+                          </>
+                        ) : (
+                          "Belum Tercatat"
+                        )}
                       </span>
                     </div>
                     <p style={{ fontSize: "12px", color: "#64748b" }}>
-                      Diberikan dosis 200.000 IU pada Bulan Penimbangan Februari 2026.
+                      {hasVitA
+                        ? "Pemberian Vitamin A telah tercatat oleh kader posyandu."
+                        : "Akan otomatis berubah menjadi Selesai setelah kader mencatat Vitamin A."}
                     </p>
                   </div>
                 </div>
@@ -608,18 +603,26 @@ export default function DataBalita({
                       }}
                     >
                       <strong style={{ fontSize: "13.5px" }}>Obat Cacing Rutin</strong>
-                      <span className="soft-pill is-green">
-                        <Icon name="check" size={11} strokeWidth={2.5} />
-                        Selesai
+                      <span className={`soft-pill ${hasObatCacing ? "is-green" : "is-plum"}`}>
+                        {hasObatCacing ? (
+                          <>
+                            <Icon name="check" size={11} strokeWidth={2.5} />
+                            Selesai
+                          </>
+                        ) : (
+                          "Belum Tercatat"
+                        )}
                       </span>
                     </div>
                     <p style={{ fontSize: "12px", color: "#64748b" }}>
-                      Albendazole suspensi pencegahan kecacingan telah diminum di Posyandu.
+                      {hasObatCacing
+                        ? "Pemberian obat cacing telah tercatat oleh kader posyandu."
+                        : "Akan terupdate otomatis bila kader menambahkan tindakan Obat Cacing."}
                     </p>
                   </div>
                 </div>
 
-                <div className="suplemen-card-item is-upcoming">
+                <div className={`suplemen-card-item ${!hasMr ? "is-upcoming" : ""}`}>
                   <span
                     className="card-title-icon"
                     style={{ backgroundColor: "var(--plum-primary)", color: "#ffffff" }}
@@ -637,10 +640,21 @@ export default function DataBalita({
                       }}
                     >
                       <strong style={{ fontSize: "13.5px" }}>Vaksin Campak-Rubella (MR)</strong>
-                      <span className="soft-pill is-plum">Mendatang</span>
+                      <span className={`soft-pill ${hasMr ? "is-green" : "is-plum"}`}>
+                        {hasMr ? (
+                          <>
+                            <Icon name="check" size={11} strokeWidth={2.5} />
+                            Selesai
+                          </>
+                        ) : (
+                          "Mendatang"
+                        )}
+                      </span>
                     </div>
                     <p style={{ fontSize: "12px", color: "#64748b" }}>
-                      Booster usia 18 bulan (Jadwal: Agustus 2026).
+                      {hasMr
+                        ? "Imunisasi Campak-Rubella (MR) telah tercatat dalam riwayat imunisasi."
+                        : "Menunggu pencatatan imunisasi MR dari kader pada sesi posyandu."}
                     </p>
                   </div>
                 </div>
@@ -656,7 +670,9 @@ export default function DataBalita({
                 </span>
                 <div>
                   <h2>Riwayat imunisasi</h2>
-                  <p className="card-subtext">Catatan vaksin yang telah diberikan kepada anak</p>
+                  <p className="card-subtext">
+                    Catatan vaksin resmi yang telah diinput kader untuk {fullName}
+                  </p>
                 </div>
               </div>
               <button
@@ -668,8 +684,16 @@ export default function DataBalita({
               </button>
             </div>
 
-            {showImmunization && (
-              <>
+            {showImmunization &&
+              (childImmunizations.length === 0 ? (
+                <div className="empty-table-state">
+                  <strong>Belum ada riwayat imunisasi tercatat</strong>
+                  <p>
+                    Catatan vaksin yang diinput kader di halaman Catat Layanan akan langsung muncul
+                    di sini.
+                  </p>
+                </div>
+              ) : (
                 <div className="table-responsive">
                   <table className="data-table">
                     <thead>
@@ -681,7 +705,7 @@ export default function DataBalita({
                       </tr>
                     </thead>
                     <tbody>
-                      {combinedImmunizations.map((imm) => (
+                      {childImmunizations.map((imm) => (
                         <tr key={imm.id}>
                           <td className="fw-bold">{imm.vaksin}</td>
                           <td>{imm.tanggal}</td>
@@ -692,8 +716,7 @@ export default function DataBalita({
                     </tbody>
                   </table>
                 </div>
-              </>
-            )}
+              ))}
           </article>
         </div>
       </main>

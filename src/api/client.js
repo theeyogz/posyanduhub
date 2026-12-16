@@ -90,4 +90,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  deleteImmunization: (id) =>
+    requestJson(`/api/immunizations/${id}`, {
+      method: "DELETE",
+    }),
 };

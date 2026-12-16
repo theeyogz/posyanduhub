@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, isFallbackEligible } from "./api/client";
+import { buildNotifications } from "./utils/toddlerHelpers";
 import Login from "./pages/Login";
 import Beranda from "./pages/Beranda";
 import Jadwal from "./pages/Jadwal";
@@ -140,6 +141,33 @@ const SEED_GROWTH = [
   },
 ];
 
+const INITIAL_CHECKLIST = [
+  {
+    id: "kia",
+    label: "Buku KIA / KMS Fisik",
+    desc: "Wajib dibawa untuk pencatatan grafik KMS dan verifikasi bidan",
+    badge: "Wajib",
+    tagTone: "is-plum",
+    checked: true,
+  },
+  {
+    id: "kk",
+    label: "Fotokopi KK / Kartu NIK Anak",
+    desc: "Diperlukan untuk verifikasi data imunisasi balita",
+    badge: "Imunisasi",
+    tagTone: "is-yellow",
+    checked: false,
+  },
+  {
+    id: "wadah",
+    label: "Wadah Makan Bersih & Sendok PMT",
+    desc: "Untuk pembagian bubur bernutrisi dan puding daun kelor hangat",
+    badge: "Eco-Friendly",
+    tagTone: "is-green",
+    checked: false,
+  },
+];
+
 function formatDateIndo(isoDate) {
   if (!isoDate) return "-";
   const date = new Date(`${isoDate}T00:00:00`);
@@ -199,6 +227,9 @@ export default function App() {
   );
   const [immunizations, setImmunizations] = useState(() =>
     getStoredJSON("posyandu_immunizations", [])
+  );
+  const [checklist, setChecklist] = useState(() =>
+    getStoredJSON("posyandu_checklist", INITIAL_CHECKLIST)
   );
 
   const [currentUser, setCurrentUser] = useState(() =>
@@ -551,6 +582,37 @@ export default function App() {
     localStorage.setItem("posyandu_immunizations", JSON.stringify(updated));
   };
 
+  const handleDeleteImmunization = async (idRiwayat) => {
+    const apiRes = await api.deleteImmunization(idRiwayat);
+    if (!isFallbackEligible(apiRes)) {
+      if (apiRes.ok) {
+        setImmunizations((prev) => prev.filter((im) => im.id_riwayat !== idRiwayat));
+      }
+      return;
+    }
+
+    const updated = immunizations.filter((im) => im.id_riwayat !== idRiwayat);
+    setImmunizations(updated);
+    localStorage.setItem("posyandu_immunizations", JSON.stringify(updated));
+  };
+
+  const handleToggleChecklist = (itemId) => {
+    setChecklist((prev) => {
+      const next = prev.map((item) =>
+        item.id === itemId ? { ...item, checked: !item.checked } : item
+      );
+      localStorage.setItem("posyandu_checklist", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const notifications = buildNotifications({
+    isKader: currentUser?.role === "kader",
+    schedules,
+    toddlers,
+    growthRecords,
+  });
+
   const handleLogout = () => {
     setCurrentUser(null);
     setSelectedChildId(null);
@@ -566,6 +628,10 @@ export default function App() {
         <Jadwal
           user={currentUser}
           schedules={schedules}
+          toddlers={toddlers}
+          growthRecords={growthRecords}
+          selectedChildId={selectedChildId}
+          notifications={notifications}
           onNavigate={setPage}
           onLogout={handleLogout}
         />
@@ -577,6 +643,9 @@ export default function App() {
           schedules={schedules}
           toddlers={toddlers}
           selectedChildId={selectedChildId}
+          checklist={checklist}
+          onToggleChecklist={handleToggleChecklist}
+          notifications={notifications}
           onSelectChild={setSelectedChildId}
           onNavigate={setPage}
           onLogout={handleLogout}
@@ -586,11 +655,12 @@ export default function App() {
       return (
         <DataBalita
           user={currentUser}
+          schedules={schedules}
           toddlers={toddlers}
           growthRecords={growthRecords}
           immunizations={immunizations}
           selectedChildId={selectedChildId}
-          onSelectChild={setSelectedChildId}
+          notifications={notifications}
           onNavigate={setPage}
           onLogout={handleLogout}
         />
@@ -599,8 +669,10 @@ export default function App() {
       return (
         <Profil
           user={currentUser}
+          schedules={schedules}
           toddlers={toddlers}
           growthRecords={growthRecords}
+          notifications={notifications}
           onSelectChild={setSelectedChildId}
           onUpdateUser={handleUpdateUser}
           onNavigate={setPage}
@@ -615,6 +687,7 @@ export default function App() {
           toddlers={toddlers}
           schedules={schedules}
           growthRecords={growthRecords}
+          notifications={notifications}
           onUpdateSchedule={handleUpdateSchedule}
           onNavigate={setPage}
           onLogout={handleLogout}
@@ -625,6 +698,7 @@ export default function App() {
         <KaderJadwal
           user={currentUser}
           schedules={schedules}
+          notifications={notifications}
           onUpdateSchedule={handleUpdateSchedule}
           onAddSchedule={handleAddSchedule}
           onDeleteSchedule={handleDeleteSchedule}
@@ -638,6 +712,7 @@ export default function App() {
           user={currentUser}
           users={users}
           toddlers={toddlers}
+          notifications={notifications}
           onAddIbu={handleAddIbu}
           onUpdateIbu={handleUpdateIbu}
           onAddToddler={handleAddToddler}
@@ -650,12 +725,15 @@ export default function App() {
       return (
         <KaderCatat
           user={currentUser}
+          users={users}
           schedules={schedules}
           toddlers={toddlers}
           growthRecords={growthRecords}
           immunizations={immunizations}
+          notifications={notifications}
           onSaveGrowth={handleSaveGrowth}
           onAddImmunization={handleAddImmunization}
+          onDeleteImmunization={handleDeleteImmunization}
           onNavigate={setPage}
           onLogout={handleLogout}
         />
@@ -668,6 +746,9 @@ export default function App() {
           toddlers={toddlers}
           growthRecords={growthRecords}
           selectedChildId={selectedChildId}
+          checklist={checklist}
+          onToggleChecklist={handleToggleChecklist}
+          notifications={notifications}
           onSelectChild={setSelectedChildId}
           onNavigate={setPage}
           onLogout={handleLogout}

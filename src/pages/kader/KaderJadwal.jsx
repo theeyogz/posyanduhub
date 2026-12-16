@@ -15,6 +15,7 @@ function getBadgeParts(isoDate) {
 export default function KaderJadwal({
   user,
   schedules,
+  notifications = [],
   onUpdateSchedule,
   onAddSchedule,
   onDeleteSchedule,
@@ -103,7 +104,13 @@ export default function KaderJadwal({
 
   return (
     <div className="app-shell">
-      <HeroHeader activePage="kader-jadwal" user={user} onNavigate={onNavigate} onLogout={onLogout}>
+      <HeroHeader
+        activePage="kader-jadwal"
+        user={user}
+        notifications={notifications}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <div className="hero-left">
           <div className="hero-pill-badge">
             <Icon name="calendar" size={14} />

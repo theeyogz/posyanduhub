@@ -818,6 +818,17 @@ app.post(
   })
 );
 
+// Delete Immunization Record
+app.delete(
+  "/api/immunizations/:id",
+  asyncHandler(async (req, res) => {
+    const sql = getSql();
+    const idRiwayat = Number(req.params.id);
+    await sql`DELETE FROM riwayat_imunisasi WHERE id_riwayat = ${idRiwayat}`;
+    return res.json({ ok: true, deletedId: idRiwayat });
+  })
+);
+
 // Centralized JSON error handler
 app.use((err, _req, res, _next) => {
   console.error("[PosyanduHub API Error]", err);
