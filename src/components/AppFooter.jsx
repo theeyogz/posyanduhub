@@ -3,15 +3,12 @@ export default function AppFooter({ variant = "ibu" }) {
     return null;
   }
 
+  const currentYear = new Date().getFullYear();
+
   return (
     <footer className="app-footer">
       <div className="app-footer-inner">
-        <span>&copy; 2026 Posyandu Hub. Pelayanan Kesehatan Keluarga Terpadu.</span>
-        <div className="footer-links">
-          <span>Pusat Bantuan</span>
-          <span>&bull;</span>
-          <span>Kebijakan Privasi</span>
-        </div>
+        <span>&copy; {currentYear} Posyandu Hub &middot; Pelayanan Kesehatan Balita RW 03.</span>
       </div>
     </footer>
   );

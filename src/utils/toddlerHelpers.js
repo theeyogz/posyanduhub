@@ -103,16 +103,16 @@ export function formatShortDateIndo(isoDate) {
 export function getDateBadgeParts(isoDate) {
   if (!isoDate) {
     return {
-      monthShort: "OKT",
-      monthTitle: "Okt",
-      monthLong: "Oktober",
-      day: "15",
-      year: "2026",
-      weekday: "Kamis",
-      shortTitle: "Kamis, 15 Okt",
-      monthYear: "Oktober 2026",
-      fullDate: "Kamis, 15 Oktober 2026",
-      dayMonth: "15 Okt",
+      monthShort: "---",
+      monthTitle: "-",
+      monthLong: "-",
+      day: "--",
+      year: String(new Date().getFullYear()),
+      weekday: "-",
+      shortTitle: "Belum dijadwalkan",
+      monthYear: "Belum dijadwalkan",
+      fullDate: "Belum dijadwalkan",
+      dayMonth: "-",
     };
   }
   const date = new Date(`${isoDate}T00:00:00`);
@@ -173,6 +173,46 @@ export function getNextConfirmedSchedule(schedules = []) {
   if (upcomingAny) return upcomingAny;
 
   return sorted[sorted.length - 1];
+}
+
+export function getSharedScheduleSessions(schedules = [], targetSchedule = null) {
+  if (targetSchedule?.sesi?.length > 0) return targetSchedule.sesi;
+  const withSessions = schedules.find((s) => Array.isArray(s.sesi) && s.sesi.length > 0);
+  return withSessions?.sesi || [];
+}
+
+export function buildGoogleCalendarUrl({
+  title = "Kegiatan Posyandu RW 03",
+  dateIso,
+  startTime = "08:00",
+  endTime = "11:00",
+  location = "Balai Pertemuan RW 03",
+  details = "",
+}) {
+  const cleanDate = (dateIso || APP_TODAY_ISO).replace(/-/g, "");
+  const formatTimeToken = (t, fallback) => {
+    const cleaned = String(t || fallback)
+      .replace(".", ":")
+      .trim();
+    const [hh = "08", mm = "00"] = cleaned.split(":");
+    return `${hh.padStart(2, "0")}${mm.padStart(2, "0")}00`;
+  };
+
+  const startToken = `${cleanDate}T${formatTimeToken(startTime, "08:00")}`;
+  const endToken = `${cleanDate}T${formatTimeToken(endTime, "11:00")}`;
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: `${startToken}/${endToken}`,
+    ctz: "Asia/Jakarta",
+    location,
+    details:
+      details ||
+      "Jangan lupa membawa Buku KIA / KMS fisik untuk penimbangan dan pemantauan tumbuh kembang balita di Posyandu RW 03.",
+  });
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
 export function getChildOptionsForUser(toddlers = [], user) {
@@ -280,8 +320,79 @@ export function buildSparklineCoords(measuredAsc = [], width = 320, height = 58)
   });
 }
 
-export function buildKmsChartPoints(measuredAsc = [], child, mode = "bb") {
-  const points = measuredAsc
+// Kurva referensi WHO / Permenkes RI No. 2 Tahun 2020 [usiaBln, -2SD, -1SD, Median, +1SD, +2SD]
+const WHO_CURVES = {
+  bb: {
+    L: [
+      [0, 2.5, 2.9, 3.3, 3.9, 4.4],
+      [3, 5.0, 5.7, 6.4, 7.2, 8.0],
+      [6, 6.4, 7.1, 7.9, 8.8, 9.8],
+      [9, 7.1, 8.0, 8.9, 9.9, 11.0],
+      [12, 7.7, 8.6, 9.6, 10.8, 12.0],
+      [18, 8.8, 9.8, 10.9, 12.2, 13.7],
+      [24, 9.7, 10.8, 12.2, 13.6, 15.3],
+      [36, 11.3, 12.7, 14.3, 16.2, 18.3],
+      [48, 12.7, 14.4, 16.3, 18.6, 21.2],
+      [60, 14.1, 16.0, 18.3, 21.0, 24.2],
+    ],
+    P: [
+      [0, 2.4, 2.8, 3.2, 3.7, 4.2],
+      [3, 4.5, 5.2, 5.8, 6.6, 7.5],
+      [6, 5.7, 6.5, 7.3, 8.2, 9.3],
+      [9, 6.5, 7.3, 8.2, 9.3, 10.5],
+      [12, 7.0, 7.9, 8.9, 10.1, 11.5],
+      [18, 8.1, 9.1, 10.2, 11.6, 13.2],
+      [24, 9.0, 10.2, 11.5, 13.0, 14.8],
+      [36, 10.8, 12.2, 13.9, 15.8, 18.1],
+      [48, 12.3, 14.0, 16.1, 18.5, 21.5],
+      [60, 13.7, 15.8, 18.2, 21.2, 24.9],
+    ],
+  },
+  tb: {
+    L: [
+      [0, 46.1, 48.0, 49.9, 51.8, 53.7],
+      [3, 57.3, 59.4, 61.4, 63.5, 65.5],
+      [6, 63.3, 65.5, 67.6, 69.8, 71.9],
+      [9, 67.5, 69.7, 72.0, 74.2, 76.5],
+      [12, 71.0, 73.4, 75.7, 78.1, 80.5],
+      [18, 76.9, 79.6, 82.3, 85.0, 87.7],
+      [24, 81.7, 84.8, 87.8, 90.9, 93.9],
+      [36, 88.7, 92.4, 96.1, 99.8, 103.5],
+      [48, 94.9, 99.1, 103.3, 107.5, 111.7],
+      [60, 100.7, 105.3, 110.0, 114.6, 119.2],
+    ],
+    P: [
+      [0, 45.4, 47.3, 49.1, 51.0, 52.9],
+      [3, 55.6, 57.7, 59.8, 61.9, 64.0],
+      [6, 61.2, 63.5, 65.7, 68.0, 70.3],
+      [9, 65.3, 67.7, 70.1, 72.6, 75.0],
+      [12, 68.9, 71.4, 74.0, 76.6, 79.2],
+      [18, 74.9, 77.8, 80.7, 83.6, 86.5],
+      [24, 80.0, 83.2, 86.4, 89.6, 92.9],
+      [36, 87.4, 91.2, 95.1, 98.9, 102.7],
+      [48, 94.1, 98.4, 102.7, 107.0, 111.3],
+      [60, 99.9, 104.7, 109.4, 114.2, 118.9],
+    ],
+  },
+};
+
+function interpolateWhoAtAge(table, age) {
+  if (age <= table[0][0]) return table[0].slice(1);
+  const last = table[table.length - 1];
+  if (age >= last[0]) return last.slice(1);
+  for (let i = 0; i < table.length - 1; i += 1) {
+    const a = table[i];
+    const b = table[i + 1];
+    if (age >= a[0] && age <= b[0]) {
+      const ratio = (age - a[0]) / (b[0] - a[0]);
+      return a.slice(1).map((val, idx) => val + ratio * (b[idx + 1] - val));
+    }
+  }
+  return last.slice(1);
+}
+
+export function buildKmsChartModel(measuredAsc = [], child, mode = "bb") {
+  const rawPoints = measuredAsc
     .map((r) => {
       const valNum = parseFloat(mode === "bb" ? r.berat_badan_kg : r.tinggi_badan_cm);
       if (Number.isNaN(valNum) || valNum <= 0) return null;
@@ -299,18 +410,118 @@ export function buildKmsChartPoints(measuredAsc = [], child, mode = "bb") {
     .filter(Boolean)
     .sort((a, b) => a.ageMonths - b.ageMonths);
 
-  const minY = mode === "bb" ? 4 : 50;
-  const maxY = mode === "bb" ? 14 : 90;
+  const currentAge = calculateAgeMonths(child?.tanggal_lahir);
+  const maxPointAge = rawPoints.length > 0 ? rawPoints[rawPoints.length - 1].ageMonths : 0;
+  const minPointAge = rawPoints.length > 0 ? rawPoints[0].ageMonths : currentAge;
+  const highestAge = Math.max(currentAge, maxPointAge);
 
-  return points.map((pt, idx) => {
-    const clampedAge = Math.min(22, Math.max(0, pt.ageMonths));
-    const x = Math.round(55 + (clampedAge / 22) * (748 - 55));
-    const clampedVal = Math.min(maxY, Math.max(minY, pt.valNum));
-    const y = Math.round(200 - ((clampedVal - minY) / (maxY - minY)) * 160);
+  let minAge = 0;
+  let maxAge = 24;
+  let ageStep = 2;
+  let minY = mode === "bb" ? 2 : 45;
+  let maxY = mode === "bb" ? 17 : 95;
+  let rangeTitle = "0–24 Bulan";
 
+  if (highestAge > 24) {
+    if (minPointAge >= 24) {
+      minAge = 24;
+      maxAge = 60;
+      ageStep = 3;
+      minY = mode === "bb" ? 8 : 75;
+      maxY = mode === "bb" ? 28 : 125;
+      rangeTitle = "24–60 Bulan";
+    } else {
+      minAge = 0;
+      maxAge = 60;
+      ageStep = 6;
+      minY = mode === "bb" ? 2 : 45;
+      maxY = mode === "bb" ? 27 : 120;
+      rangeTitle = "0–60 Bulan";
+    }
+  }
+
+  // Sesuaikan batas Y jika ada data pengukuran yang melampaui rentang default
+  if (rawPoints.length > 0) {
+    const maxDataVal = Math.max(...rawPoints.map((p) => p.valNum));
+    const minDataVal = Math.min(...rawPoints.map((p) => p.valNum));
+    if (maxDataVal > maxY) maxY = Math.ceil(maxDataVal / 5) * 5;
+    if (minDataVal < minY) minY = Math.max(0, Math.floor(minDataVal / 5) * 5);
+  }
+
+  const plotLeft = 55;
+  const plotRight = 785;
+  const plotTop = 40;
+  const plotBottom = 200;
+
+  const toX = (age) => {
+    const clamped = Math.min(maxAge, Math.max(minAge, age));
+    return Math.round(plotLeft + ((clamped - minAge) / (maxAge - minAge)) * (plotRight - plotLeft));
+  };
+
+  const toY = (val) => {
+    const clamped = Math.min(maxY, Math.max(minY, val));
+    return Math.round(plotBottom - ((clamped - minY) / (maxY - minY)) * (plotBottom - plotTop));
+  };
+
+  const genderKey = child?.jenis_kelamin === "P" ? "P" : "L";
+  const curveTable = WHO_CURVES[mode === "tb" ? "tb" : "bb"][genderKey];
+  const sampleCount = 16;
+  const samples = Array.from({ length: sampleCount + 1 }, (_, i) => {
+    const age = minAge + (i / sampleCount) * (maxAge - minAge);
+    const [m2, m1, med, p1, p2] = interpolateWhoAtAge(curveTable, age);
+    return {
+      x: toX(age),
+      yM2: toY(m2),
+      yM1: toY(m1),
+      yMed: toY(med),
+      yP1: toY(p1),
+      yP2: toY(p2),
+    };
+  });
+
+  const buildBandPath = (upperKey, lowerKey) => {
+    const upper = samples
+      .map((s, idx) => `${idx === 0 ? "M" : "L"}${s.x} ${s[upperKey]}`)
+      .join(" ");
+    const lower = [...samples]
+      .reverse()
+      .map((s) => `L${s.x} ${s[lowerKey]}`)
+      .join(" ");
+    return `${upper} ${lower} Z`;
+  };
+
+  const warnPath = (() => {
+    const upper = samples
+      .map((s, idx) => `${idx === 0 ? "M" : "L"}${s.x} ${s.yM2}`)
+      .join(" ");
+    return `${upper} L${plotRight} ${plotBottom} L${plotLeft} ${plotBottom} Z`;
+  })();
+
+  const outerGreenPath = buildBandPath("yP2", "yM2");
+  const innerGreenPath = buildBandPath("yP1", "yM1");
+  const medianPath = samples
+    .map((s, idx) => `${idx === 0 ? "M" : "L"}${s.x} ${s.yMed}`)
+    .join(" ");
+
+  const xTicks = [];
+  for (let age = minAge; age <= maxAge; age += ageStep) {
+    xTicks.push({ label: `${age} bln`, x: toX(age) });
+  }
+
+  const yLines = [40, 72, 104, 136, 168, 200];
+  const yTicks = yLines.map((y, idx) => {
+    const val = maxY - (idx / (yLines.length - 1)) * (maxY - minY);
+    const rounded = Number.isInteger(val) ? val : Number(val.toFixed(1));
+    return {
+      y,
+      label: mode === "bb" ? `${rounded} kg` : `${rounded} cm`,
+    };
+  });
+
+  const points = rawPoints.map((pt, idx) => {
     let delta = "Tercatat";
     if (idx > 0) {
-      const diff = pt.valNum - points[idx - 1].valNum;
+      const diff = pt.valNum - rawPoints[idx - 1].valNum;
       if (mode === "bb") {
         const gr = Math.round(diff * 1000);
         delta = `${gr >= 0 ? "+" : ""}${gr} gr`;
@@ -325,13 +536,35 @@ export function buildKmsChartPoints(measuredAsc = [], child, mode = "bb") {
       val: mode === "bb" ? `${pt.valNum.toFixed(1)} kg` : `${pt.valNum.toFixed(1)} cm`,
       delta,
       dateLabel: pt.dateLabel,
-      x,
-      y,
+      x: toX(pt.ageMonths),
+      y: toY(pt.valNum),
     };
   });
+
+  return {
+    points,
+    xTicks,
+    yTicks,
+    bands: {
+      warnPath,
+      outerGreenPath,
+      innerGreenPath,
+      medianPath,
+    },
+    rangeLabel: `KMS ${rangeTitle} (${genderKey === "P" ? "Perempuan" : "Laki-laki"})`,
+  };
 }
 
-export function buildAttendanceYearLog(growthRecords = [], schedules = [], childId, year = 2026) {
+export function buildKmsChartPoints(measuredAsc = [], child, mode = "bb") {
+  return buildKmsChartModel(measuredAsc, child, mode).points;
+}
+
+export function buildAttendanceYearLog(
+  growthRecords = [],
+  schedules = [],
+  childId,
+  year = new Date().getFullYear()
+) {
   const scheduleMap = new Map(schedules.map((s) => [s.id_jadwal, s]));
   const monthStatus = new Map();
 

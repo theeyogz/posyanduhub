@@ -5,6 +5,22 @@ import { hashPassword, verifyPassword } from "./auth.js";
 const app = express();
 app.use(express.json());
 
+let checklistTableReady = false;
+
+async function ensureChecklistTable(sql) {
+  if (checklistTableReady) return;
+  await sql`
+    CREATE TABLE IF NOT EXISTS ceklist_bawaan (
+      id_balita        INTEGER     NOT NULL REFERENCES balita(id_balita) ON DELETE CASCADE,
+      kode_item        VARCHAR(60) NOT NULL,
+      sudah_siap       BOOLEAN     NOT NULL DEFAULT FALSE,
+      diperbarui_pada  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (id_balita, kode_item)
+    )
+  `;
+  checklistTableReady = true;
+}
+
 function asyncHandler(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
@@ -211,7 +227,8 @@ app.get(
   "/api/bootstrap",
   asyncHandler(async (_req, res) => {
     const sql = getSql();
-    const [users, toddlers, schedules, growthRecords, immunizations, locations] =
+    await ensureChecklistTable(sql);
+    const [users, toddlers, schedules, growthRecords, immunizations, locations, checklistRows] =
       await Promise.all([
         sql`
           SELECT
@@ -254,7 +271,18 @@ app.get(
           FROM lokasi_posyandu
           ORDER BY id_lokasi ASC
         `,
+        sql`
+          SELECT id_balita, kode_item, sudah_siap
+          FROM ceklist_bawaan
+        `,
       ]);
+
+    const checklistByChild = {};
+    for (const row of checklistRows) {
+      const key = String(row.id_balita);
+      if (!checklistByChild[key]) checklistByChild[key] = {};
+      checklistByChild[key][row.kode_item] = Boolean(row.sudah_siap);
+    }
 
     return res.json({
       ok: true,
@@ -264,6 +292,7 @@ app.get(
       growthRecords,
       immunizations,
       locations,
+      checklistByChild,
     });
   })
 );
@@ -837,6 +866,39 @@ app.delete(
     const idRiwayat = Number(req.params.id);
     await sql`DELETE FROM riwayat_imunisasi WHERE id_riwayat = ${idRiwayat}`;
     return res.json({ ok: true, deletedId: idRiwayat });
+  })
+);
+
+// Upsert Checklist Bawaan per Balita
+app.put(
+  "/api/checklist",
+  asyncHandler(async (req, res) => {
+    const sql = getSql();
+    await ensureChecklistTable(sql);
+
+    const idBalita = Number(req.body?.id_balita);
+    const kodeItem = String(req.body?.kode_item || "").trim();
+    const sudahSiap = Boolean(req.body?.sudah_siap);
+
+    if (!idBalita || !kodeItem) {
+      return res
+        .status(400)
+        .json({ ok: false, error: "id_balita dan kode_item wajib diisi." });
+    }
+
+    await sql`
+      INSERT INTO ceklist_bawaan (id_balita, kode_item, sudah_siap, diperbarui_pada)
+      VALUES (${idBalita}, ${kodeItem}, ${sudahSiap}, NOW())
+      ON CONFLICT (id_balita, kode_item)
+      DO UPDATE SET
+        sudah_siap = EXCLUDED.sudah_siap,
+        diperbarui_pada = NOW()
+    `;
+
+    return res.json({
+      ok: true,
+      item: { id_balita: idBalita, kode_item: kodeItem, sudah_siap: sudahSiap },
+    });
   })
 );
 

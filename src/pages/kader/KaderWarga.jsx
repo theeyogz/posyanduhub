@@ -3,12 +3,14 @@ import HeroHeader from "../../components/HeroHeader";
 import AppFooter from "../../components/AppFooter";
 import Icon from "../../components/Icon";
 import { calculateAgeMonths } from "../../utils/toddlerHelpers";
+import { getVaccineGuidanceForChild } from "../../utils/kiaRules";
 import "../Dashboard.css";
 
 export default function KaderWarga({
   user,
   users,
   toddlers,
+  immunizations = [],
   notifications = [],
   onAddIbu,
   onUpdateIbu,
@@ -21,7 +23,6 @@ export default function KaderWarga({
   const [sectionOpen, setSectionOpen] = useState(true);
   const [search, setSearch] = useState("");
   const [formMsg, setFormMsg] = useState({ type: "", text: "" });
-  const [actionToast, setActionToast] = useState("");
 
   const [editingIbuId, setEditingIbuId] = useState(null);
   const [editingToddlerId, setEditingToddlerId] = useState(null);
@@ -42,6 +43,12 @@ export default function KaderWarga({
     tanggal_lahir: "",
     jenis_kelamin: "L",
   });
+
+  const effectiveIbuId =
+    toddlerForm.id_ibu &&
+    ibuList.some((u) => String(u.id_pengguna) === String(toddlerForm.id_ibu))
+      ? toddlerForm.id_ibu
+      : ibuList[0]?.id_pengguna || "";
 
   const filteredIbu = ibuList.filter(
     (u) => u.name.toLowerCase().includes(search.toLowerCase()) || u.no_kontak.includes(search)
@@ -127,12 +134,19 @@ export default function KaderWarga({
 
   const handleSubmitToddler = async (e) => {
     e.preventDefault();
-    if (!toddlerForm.id_ibu || !toddlerForm.nama_balita.trim()) return;
+    if (!effectiveIbuId) {
+      setFormMsg({
+        type: "error",
+        text: "Silakan daftarkan akun ibu terlebih dahulu sebelum mendaftarkan balita.",
+      });
+      return;
+    }
+    if (!toddlerForm.nama_balita.trim()) return;
 
     if (editingToddlerId) {
       const res = await onUpdateToddler?.(editingToddlerId, {
         ...toddlerForm,
-        id_ibu: Number(toddlerForm.id_ibu),
+        id_ibu: Number(effectiveIbuId),
       });
       if (res && !res.ok) {
         setFormMsg({ type: "error", text: res.error });
@@ -146,7 +160,7 @@ export default function KaderWarga({
 
     const res = await onAddToddler({
       ...toddlerForm,
-      id_ibu: Number(toddlerForm.id_ibu),
+      id_ibu: Number(effectiveIbuId),
     });
 
     if (res && !res.ok) {
@@ -160,11 +174,6 @@ export default function KaderWarga({
   };
 
   const getIbu = (idIbu) => ibuList.find((u) => u.id_pengguna === idIbu);
-
-  const triggerExportToast = (label) => {
-    setActionToast(`Menyiapkan berkas ${label}...`);
-    setTimeout(() => setActionToast(""), 2200);
-  };
 
   const isEditing = activeTab === "balita" ? Boolean(editingToddlerId) : Boolean(editingIbuId);
 
@@ -301,9 +310,14 @@ export default function KaderWarga({
                               </td>
                             </tr>
                           ) : (
-                            filteredToddlers.map((child, idx) => {
+                            filteredToddlers.map((child) => {
                               const ibu = getIbu(child.id_ibu);
-                              const isComplete = idx % 2 === 0;
+                              const ageMonths = calculateAgeMonths(child.tanggal_lahir);
+                              const childImms = immunizations.filter(
+                                (im) => im.id_balita === child.id_balita
+                              );
+                              const vaccineGuide = getVaccineGuidanceForChild(ageMonths, childImms);
+                              const isComplete = !vaccineGuide.hasActionNeeded;
                               const isSelected = editingToddlerId === child.id_balita;
                               return (
                                 <tr
@@ -348,7 +362,7 @@ export default function KaderWarga({
                                       {ibu?.no_kontak || "-"}
                                     </div>
                                   </td>
-                                  <td>{ibu?.no_rt || "03"}</td>
+                                  <td>{ibu?.no_rt || "-"}</td>
                                   <td>
                                     <div style={{ fontWeight: 600 }}>
                                       {calculateAgeMonths(child.tanggal_lahir)} Bulan
@@ -388,37 +402,12 @@ export default function KaderWarga({
                         gap: "12px",
                         flexWrap: "wrap",
                         marginTop: "14px",
-                        marginBottom: "16px",
                       }}
                     >
                       <span style={{ fontSize: "12px", color: "#64748b" }}>
                         Menampilkan {filteredToddlers.length} balita aktif terdata di RW 03
                       </span>
-                      <div style={{ display: "flex", gap: "8px" }}>
-                        <button
-                          type="button"
-                          className="btn-outline btn-sm btn-pill"
-                          onClick={() => triggerExportToast("Rekap Data Balita (.xlsx)")}
-                        >
-                          Excel
-                        </button>
-                      </div>
                     </div>
-
-                    {actionToast && (
-                      <p
-                        className="save-toast"
-                        style={{
-                          marginBottom: "10px",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px",
-                        }}
-                      >
-                        <Icon name="check" size={14} />
-                        {actionToast}
-                      </p>
-                    )}
 
                     <div className="kemenkes-box">
                       <strong>Panduan Kader RW 03</strong>
@@ -471,7 +460,7 @@ export default function KaderWarga({
                                     </button>
                                   </td>
                                   <td>{ibu.no_kontak}</td>
-                                  <td>{ibu.no_rt || "03"}</td>
+                                  <td>{ibu.no_rt || "-"}</td>
                                   <td>{childrenNames || "Belum ada"}</td>
                                 </tr>
                               );
@@ -493,28 +482,7 @@ export default function KaderWarga({
                       <span style={{ fontSize: "12px", color: "#64748b" }}>
                         Menampilkan {filteredIbu.length} akun ibu terdaftar
                       </span>
-                      <button
-                        type="button"
-                        className="btn-outline btn-sm btn-pill"
-                        onClick={() => triggerExportToast("Daftar Akun Ibu (.xlsx)")}
-                      >
-                        Excel
-                      </button>
                     </div>
-                    {actionToast && (
-                      <p
-                        className="save-toast"
-                        style={{
-                          marginTop: "8px",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px",
-                        }}
-                      >
-                        <Icon name="check" size={14} />
-                        {actionToast}
-                      </p>
-                    )}
                   </>
                 )}
               </div>
@@ -572,15 +540,19 @@ export default function KaderWarga({
                       <select
                         id="balita-ibu"
                         className="select-input"
-                        value={toddlerForm.id_ibu}
+                        value={effectiveIbuId}
                         onChange={(e) => setToddlerForm({ ...toddlerForm, id_ibu: e.target.value })}
                         required
                       >
-                        {ibuList.map((ibu) => (
-                          <option key={ibu.id_pengguna} value={ibu.id_pengguna}>
-                            {ibu.name} ({ibu.no_kontak})
-                          </option>
-                        ))}
+                        {ibuList.length === 0 ? (
+                          <option value="">-- Belum ada akun ibu terdaftar --</option>
+                        ) : (
+                          ibuList.map((ibu) => (
+                            <option key={ibu.id_pengguna} value={ibu.id_pengguna}>
+                              {ibu.name} ({ibu.no_kontak})
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
 

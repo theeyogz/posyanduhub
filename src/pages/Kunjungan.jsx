@@ -5,35 +5,26 @@ import {
   calculateAgeMonths,
   getChildOptionsForUser,
   getCountdownLabel,
+  getGrowthTimelineForChild,
   getNextConfirmedSchedule,
+  getSharedScheduleSessions,
   resolveActiveChild,
 } from "../utils/toddlerHelpers";
+import {
+  getChildAgendaItems,
+  getChildChecklistTemplate,
+  getChildSupplementBanner,
+} from "../utils/kiaRules";
 import "./Dashboard.css";
-
-const AGENDA_SPECIAL = [
-  {
-    title: "Pengukuran Antropometri 3 Titik",
-    desc: "Berat badan (dacin digital), tinggi badan (stadiometer), dan lingkar kepala (LILA).",
-    icon: "ruler",
-  },
-  {
-    title: "Konseling MPASI & Protein Hewani",
-    desc: "Konsultasi menu sesuai usia balita bersama Kader Gizi di Meja 4.",
-    icon: "utensils",
-  },
-  {
-    title: "Validasi Jadwal Imunisasi Lanjutan",
-    desc: "Pengecekan jadwal imunisasi rutin dan booster sesuai usia balita.",
-    icon: "clipboard-check",
-  },
-];
 
 export default function Kunjungan({
   user,
   schedules = [],
   toddlers = [],
+  growthRecords = [],
+  immunizations = [],
   selectedChildId,
-  checklist = [],
+  checklistByChild = {},
   onToggleChecklist,
   notifications = [],
   onNavigate,
@@ -47,10 +38,38 @@ export default function Kunjungan({
     activeSchedule?.tanggal_kegiatan
   );
 
+  const timeline = getGrowthTimelineForChild(growthRecords, schedules, activeChild.id_balita);
+  const latestGrowth = timeline.latestMeasured;
+  const childImmunizations = immunizations.filter(
+    (im) => im.id_balita === activeChild.id_balita
+  );
+
+  const childSavedMap = checklistByChild[String(activeChild.id_balita)] || {};
+  const checklist = getChildChecklistTemplate({
+    ageMonths,
+    latestGrowth,
+    childImmunizations,
+  }).map((item) => ({
+    ...item,
+    checked:
+      childSavedMap[item.id] !== undefined ? childSavedMap[item.id] : item.defaultChecked,
+  }));
+
+  const supplementBanner = getChildSupplementBanner({
+    ageMonths,
+    scheduleIsoDate: activeSchedule?.tanggal_kegiatan,
+  });
+
+  const agendaSpecial = getChildAgendaItems({
+    ageMonths,
+    latestGrowth,
+    childImmunizations,
+  });
+
   const readyCount = checklist.filter((item) => item.checked).length;
   const progressPercent = checklist.length > 0 ? (readyCount / checklist.length) * 100 : 0;
 
-  const scheduleSessions = activeSchedule?.sesi || [];
+  const scheduleSessions = getSharedScheduleSessions(schedules, activeSchedule);
   const countdownText =
     activeSchedule?.status_hari_h === "Dibuka"
       ? "Sedang Dibuka"
@@ -152,12 +171,11 @@ export default function Kunjungan({
               </div>
               <div>
                 <strong>
-                  {activeSchedule?.nama_kegiatan || "Pemberian Vitamin A & Penimbangan Rutin"}
+                  {activeSchedule?.nama_kegiatan || "Belum ada jadwal posyandu"}
                 </strong>
                 <span>
                   Status Hari H:{" "}
-                  <strong>{activeSchedule?.status_hari_h || "Belum dibuka"}</strong>. Pastikan anak
-                  dalam kondisi sehat saat berangkat ke posyandu.
+                  <strong>{activeSchedule?.status_hari_h || "Belum dibuka"}</strong>
                 </span>
               </div>
             </div>
@@ -177,8 +195,7 @@ export default function Kunjungan({
                 <div>
                   <h2>Daftar Kelengkapan Bawaan</h2>
                   <p className="card-subtext">
-                    Centang barang yang sudah siap dimasukkan tas posyandu (tersinkron dengan
-                    Beranda).
+                    Centang barang yang sudah siap dimasukkan tas posyandu.
                   </p>
                 </div>
               </div>
@@ -201,7 +218,9 @@ export default function Kunjungan({
                     <input
                       type="checkbox"
                       checked={item.checked}
-                      onChange={() => onToggleChecklist?.(item.id)}
+                      onChange={() =>
+                        onToggleChecklist?.(activeChild.id_balita, item.id, item.checked)
+                      }
                       className="custom-checkbox"
                     />
                     <div>
@@ -223,8 +242,8 @@ export default function Kunjungan({
 
             <div
               style={{
-                backgroundColor: "#fefce8",
-                border: "1px solid #fde68a",
+                backgroundColor: supplementBanner.bgColor,
+                border: `1px solid ${supplementBanner.borderColor}`,
                 borderRadius: "14px",
                 padding: "12px 14px",
                 display: "flex",
@@ -238,27 +257,25 @@ export default function Kunjungan({
                   width: 36,
                   height: 36,
                   borderRadius: 10,
-                  backgroundColor: "#facc15",
-                  color: "#3b0d32",
+                  backgroundColor: supplementBanner.iconBg,
+                  color: supplementBanner.iconColor,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   flexShrink: 0,
                 }}
               >
-                <Icon name="pill" size={18} />
+                <Icon name={supplementBanner.icon} size={18} />
               </div>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: "13px" }}>
-                    {ageMonths >= 12 ? "Kapsul Vitamin A Merah" : "Kapsul Vitamin A Biru"}
-                  </strong>
-                  <span className="soft-pill is-yellow">
-                    {ageMonths >= 12 ? "200.000 IU" : "100.000 IU"}
+                  <strong style={{ fontSize: "13px" }}>{supplementBanner.title}</strong>
+                  <span className={`soft-pill ${supplementBanner.badgeTone}`}>
+                    {supplementBanner.badge}
                   </span>
                 </div>
-                <p style={{ fontSize: "11.5px", color: "#78350f", marginTop: "2px" }}>
-                  Dosis disesuaikan dengan usia balita untuk daya tahan tubuh dan kesehatan mata.
+                <p style={{ fontSize: "11.5px", color: supplementBanner.textColor, marginTop: "2px" }}>
+                  {supplementBanner.desc}
                 </p>
               </div>
             </div>
@@ -276,7 +293,7 @@ export default function Kunjungan({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {AGENDA_SPECIAL.map((item) => (
+              {agendaSpecial.map((item) => (
                 <div key={item.title} className="suplemen-card-item">
                   <span className="card-title-icon" style={{ width: 28, height: 28 }}>
                     <Icon name={item.icon} size={14} />
@@ -298,9 +315,6 @@ export default function Kunjungan({
                 </span>
                 <div>
                   <h2>Rekomendasi Waktu Kedatangan</h2>
-                  <p className="card-subtext">
-                    Diatur langsung oleh kader RW 03 agar antrean tertib dan nyaman.
-                  </p>
                 </div>
               </div>
               <span className="soft-pill is-plum">{scheduleSessions.length} Sesi Tersedia</span>
@@ -374,8 +388,7 @@ export default function Kunjungan({
               {activeSchedule?.nama_lokasi || "Balai Pertemuan RW 03"}
             </strong>
             <p className="card-subtext" style={{ marginBottom: "12px" }}>
-              {activeSchedule?.alamat_lokasi ||
-                "Jl. Dahlia No. 12, Cempaka Putih, RW 03. Akses stroller ramah balita."}
+              {activeSchedule?.alamat_lokasi || "Lingkungan RW 03"}
             </p>
 
             <button
@@ -399,7 +412,7 @@ export default function Kunjungan({
               Butuh bantuan atau kendala hadir?
             </strong>
             <span style={{ fontSize: "12px", color: "#64748b" }}>
-              Hubungi Kader Sie Kesehatan RW 03 (Ibu Siti: 0812-3456-7890) sebelum hari pelaksanaan.
+              Hubungi Kader Sie Kesehatan RW 03 di Balai Pertemuan RW 03 sebelum hari pelaksanaan.
             </span>
           </div>
         </div>

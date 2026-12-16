@@ -27,7 +27,7 @@ export default function KaderBeranda({
 }) {
   const activeSchedule = getNextConfirmedSchedule(schedules);
 
-  const [delayTime, setDelayTime] = useState(activeSchedule?.perkiraan_buka_baru || "09.00");
+  const [delayTime, setDelayTime] = useState(activeSchedule?.perkiraan_buka_baru || "09:00");
   const [delayReason, setDelayReason] = useState(activeSchedule?.keterangan_status || "");
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -81,7 +81,7 @@ export default function KaderBeranda({
             <span className="hero-pill-dot" />
             <span>Hari Pelaksanaan Kegiatan Posyandu</span>
           </div>
-          <h1 className="hero-title">Halo, {user?.name || "Kader Rina"}</h1>
+          <h1 className="hero-title">Halo, {user?.name || "Kader"}</h1>
           <p className="hero-subtitle">
             Ringkasan operasional Posyandu Balita RW 03 &amp; kendali kegiatan Hari H. Pantau
             antrean, catat pengukuran KMS, dan pastikan tidak ada balita tertinggal.
@@ -89,7 +89,7 @@ export default function KaderBeranda({
           <div className="hero-meta-row">
             <span className="hero-meta-chip">
               <Icon name="calendar" size={14} />
-              {activeSchedule?.tanggal_label || "Kamis, 15 Oktober 2026"}
+              {activeSchedule?.tanggal_label || "Belum ada jadwal"}
             </span>
             <span className="hero-meta-chip">
               <Icon name="pin" size={14} />
@@ -305,7 +305,7 @@ export default function KaderBeranda({
                   </div>
                   <div className="quick-action-text">
                     <strong>Konfirmasi Jadwal &amp; Sesi</strong>
-                    <span>Tetapkan tanggal pasti jadwal November &amp; rekomendasi sesi.</span>
+                    <span>Tetapkan tanggal pasti jadwal posyandu bulanan &amp; rekomendasi sesi.</span>
                   </div>
                   <span className="quick-chevron">&rsaquo;</span>
                 </button>

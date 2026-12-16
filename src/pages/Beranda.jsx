@@ -3,6 +3,7 @@ import HeroHeader from "../components/HeroHeader";
 import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
 import {
+  buildGoogleCalendarUrl,
   buildSparklineCoords,
   calculateAgeMonths,
   getChildOptionsForUser,
@@ -10,38 +11,20 @@ import {
   getDateBadgeParts,
   getGrowthTimelineForChild,
   getNextConfirmedSchedule,
+  getSharedScheduleSessions,
   resolveActiveChild,
 } from "../utils/toddlerHelpers";
+import { getChildAgendaItems, getChildChecklistTemplate } from "../utils/kiaRules";
 import "./Dashboard.css";
-
-const AGENDA_ITEMS = [
-  {
-    title: "Kapsul Vitamin A",
-    desc: "Dosis sesuai usia untuk daya tahan & kesehatan mata",
-    tone: "is-rose",
-    icon: "pill",
-  },
-  {
-    title: "Antropometri Lengkap",
-    desc: "Timbang BB, Ukur TB, Lingkar Kepala & LILA",
-    tone: "is-lavender",
-    icon: "ruler",
-  },
-  {
-    title: "Konsultasi Nutrisi & PMT",
-    desc: "Pemberian Bubur Kacang Hijau & Telur Rebus",
-    tone: "is-sky",
-    icon: "utensils",
-  },
-];
 
 export default function Beranda({
   user,
   schedules = [],
   toddlers = [],
   growthRecords = [],
+  immunizations = [],
   selectedChildId,
-  checklist = [],
+  checklistByChild = {},
   onToggleChecklist,
   notifications = [],
   onSelectChild,
@@ -50,7 +33,7 @@ export default function Beranda({
 }) {
   const [calSaved, setCalSaved] = useState(false);
 
-  const displayName = user?.name || "Bu Maria";
+  const displayName = user?.name || "Ibu";
   const shortName = displayName.startsWith("Ibu ") ? displayName.replace("Ibu ", "Bu ") : displayName;
 
   const childOptions = getChildOptionsForUser(toddlers, user);
@@ -58,6 +41,7 @@ export default function Beranda({
   const childFullName = activeChild.nama_balita;
 
   const nextSchedule = getNextConfirmedSchedule(schedules);
+  const sharedSessions = getSharedScheduleSessions(schedules, nextSchedule);
   const scheduleBadge = getDateBadgeParts(nextSchedule?.tanggal_kegiatan);
   const countdownText = getCountdownLabel(nextSchedule?.tanggal_kegiatan);
   const ageMonths = calculateAgeMonths(activeChild.tanggal_lahir, nextSchedule?.tanggal_kegiatan);
@@ -65,6 +49,26 @@ export default function Beranda({
   const timeline = getGrowthTimelineForChild(growthRecords, schedules, activeChild.id_balita);
   const latestGrowth = timeline.latestMeasured;
   const sparkCoords = buildSparklineCoords(timeline.measuredAsc, 320, 58);
+
+  const childImmunizations = immunizations.filter(
+    (im) => im.id_balita === activeChild.id_balita
+  );
+  const childSavedMap = checklistByChild[String(activeChild.id_balita)] || {};
+  const checklist = getChildChecklistTemplate({
+    ageMonths,
+    latestGrowth,
+    childImmunizations,
+  }).map((item) => ({
+    ...item,
+    checked:
+      childSavedMap[item.id] !== undefined ? childSavedMap[item.id] : item.defaultChecked,
+  }));
+
+  const agendaItems = getChildAgendaItems({
+    ageMonths,
+    latestGrowth,
+    childImmunizations,
+  });
 
   const readyItems = checklist.filter((i) => i.checked).length;
   const totalItems = checklist.length;
@@ -103,7 +107,7 @@ export default function Beranda({
           <div className="hero-pill-badge">
             <Icon name="user" size={14} />
             <span>
-              Halo, {shortName} &bull; RT {user?.no_rt || "03"}
+              Halo, {shortName} &bull; RT {user?.no_rt || "-"}
             </span>
           </div>
           <h1 className="hero-title">Posyandu Berikutnya</h1>
@@ -125,7 +129,7 @@ export default function Beranda({
               <span>&bull;</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <Icon name="clock" size={14} />
-                {nextSchedule?.waktu_mulai || "08:00"} WIB
+                {nextSchedule?.waktu_mulai ? `${nextSchedule.waktu_mulai} WIB` : "-"}
               </span>
               <span>&bull;</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
@@ -247,8 +251,9 @@ export default function Beranda({
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                     <Icon name="clock" size={13} />
-                    {nextSchedule?.waktu_mulai || "08:00"} - {nextSchedule?.waktu_selesai || "11:00"}{" "}
-                    WIB
+                    {nextSchedule
+                      ? `${nextSchedule.waktu_mulai} - ${nextSchedule.waktu_selesai} WIB`
+                      : "-"}
                   </span>
                   <span>|</span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
@@ -262,8 +267,8 @@ export default function Beranda({
             <div className="session-box">
               <span className="session-label">REKOMENDASI SESI KEDATANGAN</span>
               <div className="session-bullet-list">
-                {nextSchedule?.sesi?.length ? (
-                  nextSchedule.sesi.map((s) => (
+                {sharedSessions.length > 0 ? (
+                  sharedSessions.map((s) => (
                     <p key={s.id_sesi} className="session-bullet-item">
                       <span>
                         <strong>
@@ -286,7 +291,23 @@ export default function Beranda({
               <button
                 type="button"
                 className="btn-primary btn-with-icon"
-                onClick={() => setCalSaved(true)}
+                onClick={() => {
+                  const sessionLines = sharedSessions
+                    .map((s) => `• ${s.jam_mulai}-${s.jam_selesai} WIB: ${s.nama_sesi}`)
+                    .join("\n");
+                  const url = buildGoogleCalendarUrl({
+                    title: nextSchedule?.nama_kegiatan || "Posyandu Rutin RW 03",
+                    dateIso: nextSchedule?.tanggal_kegiatan,
+                    startTime: nextSchedule?.waktu_mulai,
+                    endTime: nextSchedule?.waktu_selesai,
+                    location: nextSchedule?.nama_lokasi || "Balai Pertemuan RW 03",
+                    details: `Jadwal Posyandu Hub RW 03 untuk ${childFullName}.\nJangan lupa membawa Buku KIA / KMS fisik.${
+                      sessionLines ? `\n\nRekomendasi Sesi:\n${sessionLines}` : ""
+                    }`,
+                  });
+                  window.open(url, "_blank", "noopener,noreferrer");
+                  setCalSaved(true);
+                }}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -360,7 +381,7 @@ export default function Beranda({
                 </div>
               </div>
               <div className="mini-stat-tile">
-                <span>TINGGI BADAN</span>
+                <span>{ageMonths < 24 ? "PANJANG BADAN (PB)" : "TINGGI BADAN (TB)"}</span>
                 <strong>{latestGrowth?.tinggi_badan_cm || "-"}</strong>{" "}
                 {latestGrowth?.tinggi_badan_cm && <small>cm</small>}
                 <div className="mini-stat-delta">
@@ -455,16 +476,14 @@ export default function Beranda({
                     <input
                       type="checkbox"
                       checked={item.checked}
-                      onChange={() => onToggleChecklist?.(item.id)}
+                      onChange={() =>
+                        onToggleChecklist?.(activeChild.id_balita, item.id, item.checked)
+                      }
                       className="custom-checkbox"
                     />
                     <span className="checklist-label">{item.label}</span>
                   </div>
-                  <span
-                    className={`soft-pill ${
-                      item.checked ? "is-plum" : item.id === "kk" ? "is-slate" : "is-plum"
-                    }`}
-                  >
+                  <span className={`soft-pill ${item.checked ? "is-plum" : item.tagTone || "is-plum"}`}>
                     {item.checked ? <Icon name="check" size={12} strokeWidth={2.5} /> : item.badge}
                   </span>
                 </label>
@@ -478,7 +497,7 @@ export default function Beranda({
                 <span className="card-title-icon">
                   <Icon name="chart-bar" size={16} />
                 </span>
-                <h2>Kehadiran 2026</h2>
+                <h2>Kehadiran {new Date().getFullYear()}</h2>
               </div>
             </div>
 
@@ -546,7 +565,7 @@ export default function Beranda({
             </p>
 
             <div className="agenda-cards">
-              {AGENDA_ITEMS.map((item) => (
+              {agendaItems.map((item) => (
                 <div key={item.title} className={`agenda-item-card ${item.tone}`}>
                   <div className={`agenda-item-icon ${item.tone}`}>
                     <Icon name={item.icon} size={16} />

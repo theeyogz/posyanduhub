@@ -2,11 +2,13 @@ import { useState } from "react";
 import HeroHeader from "../../components/HeroHeader";
 import AppFooter from "../../components/AppFooter";
 import Icon from "../../components/Icon";
+import { getSharedScheduleSessions } from "../../utils/toddlerHelpers";
 import "../Dashboard.css";
 
 function getBadgeParts(isoDate) {
-  if (!isoDate) return { month: "OKT", day: "15" };
+  if (!isoDate) return { month: "---", day: "--" };
   const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return { month: "---", day: "--" };
   const month = date.toLocaleDateString("id-ID", { month: "short" }).toUpperCase();
   const day = String(date.getDate()).padStart(2, "0");
   return { month, day };
@@ -43,7 +45,8 @@ export default function KaderJadwal({
   });
 
   const activeSchedule = schedules.find((s) => s.id_jadwal === selectedId) || schedules[0];
-  const sessionCount = (activeSchedule?.sesi || []).length;
+  const sharedSessions = getSharedScheduleSessions(schedules, activeSchedule);
+  const sessionCount = sharedSessions.length;
 
   const handleToggleConfirm = async (schedule) => {
     const nextStatus =
@@ -72,10 +75,13 @@ export default function KaderJadwal({
     e.preventDefault();
     if (!activeSchedule || !newSession.nama_sesi.trim()) return;
 
+    const nextSesiId =
+      sharedSessions.reduce((maxId, s) => Math.max(maxId, Number(s.id_sesi) || 0), 0) + 1;
+
     const updatedSessions = [
-      ...(activeSchedule.sesi || []),
+      ...sharedSessions,
       {
-        id_sesi: Date.now(),
+        id_sesi: nextSesiId,
         jam_mulai: newSession.jam_mulai,
         jam_selesai: newSession.jam_selesai,
         nama_sesi: newSession.nama_sesi.trim(),
@@ -83,14 +89,18 @@ export default function KaderJadwal({
       },
     ];
 
-    await onUpdateSchedule(activeSchedule.id_jadwal, { sesi: updatedSessions });
+    await Promise.all(
+      schedules.map((sch) => onUpdateSchedule(sch.id_jadwal, { sesi: updatedSessions }))
+    );
     setNewSession({ jam_mulai: "09:00", jam_selesai: "11:00", nama_sesi: "", deskripsi: "" });
   };
 
   const handleDeleteSession = async (idSesi) => {
     if (!activeSchedule) return;
-    const updatedSessions = (activeSchedule.sesi || []).filter((s) => s.id_sesi !== idSesi);
-    await onUpdateSchedule(activeSchedule.id_jadwal, { sesi: updatedSessions });
+    const updatedSessions = sharedSessions.filter((s) => s.id_sesi !== idSesi);
+    await Promise.all(
+      schedules.map((sch) => onUpdateSchedule(sch.id_jadwal, { sesi: updatedSessions }))
+    );
   };
 
   const handleDeletePrediction = async (schedule) => {
@@ -358,8 +368,8 @@ export default function KaderJadwal({
                       <option value="Dikonfirmasi">Sudah Dikonfirmasi / Fix (Ungu)</option>
                     </select>
                     <span style={{ fontSize: "11px", color: "#64748b" }}>
-                      Jadwal bertanda kuning masih estimasi, sedangkan ungu otomatis memunculkan
-                      tiket antrean ibu.
+                      Jadwal bertanda kuning masih estimasi, sedangkan ungu tampil sebagai jadwal
+                      tetap di portal ibu.
                     </span>
                   </div>
 
@@ -398,14 +408,14 @@ export default function KaderJadwal({
                         <h2>Rekomendasi sesi</h2>
                       </div>
                       <p className="card-subtext">
-                        Ditampilkan sebagai panduan informasi (read-only) di halaman ibu balita agar
-                        tidak menumpuk.
+                        Ditampilkan sebagai panduan waktu kedatangan di halaman ibu balita agar
+                        antrean tertib.
                       </p>
                     </div>
                   </div>
 
                   <div className="session-info-list">
-                    {(activeSchedule.sesi || []).length === 0 ? (
+                    {sharedSessions.length === 0 ? (
                       <div className="empty-table-state">
                         <strong>Belum ada sesi rekomendasi</strong>
                         <p>
@@ -413,7 +423,7 @@ export default function KaderJadwal({
                         </p>
                       </div>
                     ) : (
-                      activeSchedule.sesi.map((sesi, idx) => (
+                      sharedSessions.map((sesi, idx) => (
                         <div key={sesi.id_sesi} className="session-info-card">
                           <div className="session-info-left">
                             <div className="session-round-icon">
@@ -470,8 +480,8 @@ export default function KaderJadwal({
                 <div className="card-header-stack">
                   <h2>Tambah Rekomendasi Sesi</h2>
                   <p>
-                    Siapkan template bulanan untuk bulan-bulan berikutnya agar warga dapat
-                    merencanakan kunjungan.
+                    Atur pembagian jam kedatangan agar antrean penimbangan dan imunisasi lebih
+                    tertib.
                   </p>
                 </div>
 

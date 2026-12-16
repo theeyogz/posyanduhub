@@ -4,6 +4,7 @@ import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
 import {
   APP_TODAY_ISO,
+  buildGoogleCalendarUrl,
   getChildOptionsForUser,
   getCountdownLabel,
   getDateBadgeParts,
@@ -56,7 +57,15 @@ function buildMonthDescriptor(year, monthIndex) {
 }
 
 function buildMonthsList(schedules = []) {
-  const monthKeys = new Set(["2026-09", "2026-10", "2026-11", "2026-12"]);
+  const [todayY, todayM] = APP_TODAY_ISO.split("-").map(Number);
+  const monthKeys = new Set();
+
+  // Selalu sertakan rentang dinamis sekitar bulan hari ini (1 bulan lalu s.d. 2 bulan ke depan)
+  for (let offset = -1; offset <= 2; offset += 1) {
+    const d = new Date(todayY, todayM - 1 + offset, 1);
+    monthKeys.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+
   for (const s of schedules) {
     if (s.tanggal_kegiatan && /^\d{4}-\d{2}/.test(s.tanggal_kegiatan)) {
       monthKeys.add(s.tanggal_kegiatan.slice(0, 7));
@@ -98,6 +107,10 @@ function formatScheduleDetail(sch) {
 
   return {
     id_jadwal: sch.id_jadwal,
+    title: sch.nama_kegiatan || "Posyandu Rutin RW 03",
+    dateIso: sch.tanggal_kegiatan,
+    startTime: sch.waktu_mulai || "08:00",
+    endTime: sch.waktu_selesai || "11:00",
     type: isConfirmed ? "confirmed" : "template",
     fullDate: sch.tanggal_label || badge.fullDate,
     countdown,
@@ -109,7 +122,7 @@ function formatScheduleDetail(sch) {
         ? sch.nama_kegiatan
         : "Perkiraan jadwal bulanan",
     location: sch.nama_lokasi || "Balai Pertemuan RW 03",
-    address: sch.alamat_lokasi || "RW 03 Cempaka Putih",
+    address: sch.alamat_lokasi || "Lingkungan RW 03",
     mapsUrl: sch.tautan_maps || "https://maps.google.com",
     status,
     statusNote,
@@ -155,7 +168,7 @@ export default function Jadwal({
     time: "-",
     timeNote: "Tidak ada sesi posyandu",
     location: nextSchedule?.nama_lokasi || "Balai Pertemuan RW 03",
-    address: nextSchedule?.alamat_lokasi || "RW 03 Cempaka Putih",
+    address: nextSchedule?.alamat_lokasi || "Lingkungan RW 03",
     mapsUrl: nextSchedule?.tautan_maps || "https://maps.google.com",
     status: "Tidak Ada Kegiatan",
     statusNote: "Pilih tanggal bertanda ungu atau kuning",
@@ -191,7 +204,7 @@ export default function Jadwal({
         ? rec.tindakan_layanan && rec.tindakan_layanan !== "-"
           ? rec.tindakan_layanan
           : rec.catatan_kader || "Penimbangan rutin"
-        : rec.catatan_kader || "Tidak Hadir (Sakit / Izin)",
+        : rec.catatan_kader || "Tidak hadir",
       status: rec.status_presensi,
       attended,
     };
@@ -466,7 +479,20 @@ export default function Jadwal({
                     type="button"
                     className="btn-primary"
                     style={{ flex: 1 }}
-                    onClick={() => setCalSaved(true)}
+                    onClick={() => {
+                      const url = buildGoogleCalendarUrl({
+                        title: activeDetail.title || "Posyandu Rutin RW 03",
+                        dateIso: activeDetail.dateIso || selectedKey,
+                        startTime: activeDetail.startTime,
+                        endTime: activeDetail.endTime,
+                        location: activeDetail.address
+                          ? `${activeDetail.location}, ${activeDetail.address}`
+                          : activeDetail.location,
+                        details: `Jadwal Posyandu Hub RW 03 (${activeDetail.status}). Jangan lupa membawa Buku KIA / KMS fisik.`,
+                      });
+                      window.open(url, "_blank", "noopener,noreferrer");
+                      setCalSaved(true);
+                    }}
                   >
                     {calSaved ? (
                       <>

@@ -103,8 +103,8 @@ export default function AuthLayout({ portalMode = "ibu", children }) {
                     </button>
                   </div>
                   <p className="auth-help-hint-text">
-                    Hubungi Kader Sie Kesehatan (<strong>Bu Siti: 0812-3456-7890</strong>) atau
-                    kunjungi <strong>Balai Pertemuan RW 03</strong> untuk aktivasi akun.
+                    Hubungi <strong>Kader Sie Kesehatan RW 03</strong> atau kunjungi{" "}
+                    <strong>Balai Pertemuan RW 03</strong> untuk bantuan masuk dan aktivasi akun.
                   </p>
                 </div>
               )}

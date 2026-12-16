@@ -282,7 +282,7 @@ export default function Navbar({ activePage, onNavigate, onLogout, user, notific
               <span className="profile-text-stack">
                 <span className="profile-name">{displayName}</span>
                 <span className="profile-sub">
-                  {isKader ? "Aktif Bertugas" : `RT ${user?.no_rt || "03"}`}
+                  {isKader ? "Aktif Bertugas" : `RT ${user?.no_rt || "-"}`}
                 </span>
               </span>
               <svg

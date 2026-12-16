@@ -1319,15 +1319,27 @@
   padding-top: 6px;
 }
 
+.profil-children-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 .profil-children-scroll {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: 350px;
+  gap: 12px;
+  margin-bottom: 16px;
+  max-height: 204px;
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: #d8b4ce transparent;
+}
+
+.profil-children-scroll.is-expanded {
+  max-height: 440px;
 }
 
 .profil-children-scroll::-webkit-scrollbar {
@@ -2281,6 +2293,11 @@
   display: block;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.alert-strip-left span strong {
+  display: inline;
+  font-size: inherit;
 }
 
 .tip-blush-box {

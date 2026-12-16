@@ -4,14 +4,16 @@ import AppFooter from "../components/AppFooter";
 import Icon from "../components/Icon";
 import {
   buildAttendanceYearLog,
-  buildKmsChartPoints,
+  buildKmsChartModel,
   calculateAgeMonths,
   formatShortDateIndo,
   getChildOptionsForUser,
   getGrowthTimelineForChild,
+  getNextConfirmedSchedule,
   maskNik,
   resolveActiveChild,
 } from "../utils/toddlerHelpers";
+import { getChildSupplementCards } from "../utils/kiaRules";
 import "./Dashboard.css";
 
 function getStatusPillClass(statusGizi, statusPresensi) {
@@ -60,11 +62,18 @@ export default function DataBalita({
     }));
 
   const latestImm = childImmunizations[0] || null;
-  const chartPoints = buildKmsChartPoints(timeline.measuredAsc, activeChild, chartTab);
+  const chartModel = buildKmsChartModel(timeline.measuredAsc, activeChild, chartTab);
+  const chartPoints = chartModel.points;
   const safePointIdx = Math.min(activePointIdx, Math.max(0, chartPoints.length - 1));
   const activePt = chartPoints[safePointIdx] || null;
 
-  const attendanceLog = buildAttendanceYearLog(growthRecords, schedules, activeChild.id_balita, 2026);
+  const currentYear = new Date().getFullYear();
+  const attendanceLog = buildAttendanceYearLog(
+    growthRecords,
+    schedules,
+    activeChild.id_balita,
+    currentYear
+  );
 
   const visitHistory = timeline.recordsDesc.map((rec) => ({
     id: rec.id_catatan,
@@ -83,14 +92,13 @@ export default function DataBalita({
 
   const visibleVisits = showAllVisits ? visitHistory : visitHistory.slice(0, 4);
 
-  const allActionText = timeline.recordsAsc
-    .map((r) => (r.tindakan_layanan || "").toLowerCase())
-    .join(" ");
-  const allImmText = childImmunizations.map((i) => (i.vaksin || "").toLowerCase()).join(" ");
-
-  const hasVitA = allActionText.includes("vitamin a") || allImmText.includes("vitamin a");
-  const hasObatCacing = allActionText.includes("obat cacing");
-  const hasMr = allImmText.includes("campak") || allImmText.includes("mr");
+  const nextSchedule = getNextConfirmedSchedule(schedules);
+  const supplementCards = getChildSupplementCards({
+    ageMonths,
+    scheduleIsoDate: nextSchedule?.tanggal_kegiatan,
+    timelineRecords: timeline.recordsAsc,
+    childImmunizations,
+  });
 
   return (
     <div className="app-shell">
@@ -171,7 +179,9 @@ export default function DataBalita({
 
           <article className="kpi-card is-blue">
             <div className="kpi-top">
-              <span className="kpi-label">TINGGI BADAN (TB)</span>
+              <span className="kpi-label">
+                {ageMonths < 24 ? "PANJANG BADAN (PB)" : "TINGGI BADAN (TB)"}
+              </span>
               <span className="kpi-icon-badge is-blue">
                 <Icon name="ruler" size={16} />
               </span>
@@ -249,8 +259,7 @@ export default function DataBalita({
                   <h2>Grafik Pertumbuhan KMS &amp; Standar WHO</h2>
                 </div>
                 <p className="card-subtext" style={{ marginLeft: "40px" }}>
-                  Trajektori riil berdasarkan catatan penimbangan kader ({chartPoints.length} titik
-                  pengukuran).
+                  {chartModel.rangeLabel} &bull; {chartPoints.length} titik pengukuran dari kader.
                 </p>
               </div>
 
@@ -277,7 +286,7 @@ export default function DataBalita({
                   }}
                 >
                   <Icon name="ruler" size={14} />
-                  <span>Tinggi Badan (TB/U)</span>
+                  <span>{ageMonths < 24 ? "Panjang Badan (PB/U)" : "Tinggi Badan (TB/U)"}</span>
                 </button>
               </div>
             </div>
@@ -306,29 +315,20 @@ export default function DataBalita({
 
             <div className="kms-chart-box">
               <svg viewBox="0 0 820 245" width="100%" height="auto" role="img" aria-label="Grafik KMS">
-                {[40, 72, 104, 136, 168, 200].map((y, idx) => (
-                  <g key={y}>
-                    <line x1="45" y1={y} x2="795" y2={y} stroke="#eef2f6" strokeWidth="1" />
-                    <text x="12" y={y + 4} fontSize="10" fill="#94a3b8" fontWeight="600">
-                      {chartTab === "bb" ? `${14 - idx * 2} kg` : `${90 - idx * 8} cm`}
+                {chartModel.yTicks.map((tick) => (
+                  <g key={tick.y}>
+                    <line x1="45" y1={tick.y} x2="795" y2={tick.y} stroke="#eef2f6" strokeWidth="1" />
+                    <text x="10" y={tick.y + 4} fontSize="10" fill="#94a3b8" fontWeight="600">
+                      {tick.label}
                     </text>
                   </g>
                 ))}
 
+                <path d={chartModel.bands.warnPath} fill="rgba(244, 114, 182, 0.14)" />
+                <path d={chartModel.bands.outerGreenPath} fill="rgba(16, 185, 129, 0.14)" />
+                <path d={chartModel.bands.innerGreenPath} fill="rgba(16, 185, 129, 0.24)" />
                 <path
-                  d="M55 198 C220 175, 480 155, 785 135 L785 170 C480 185, 220 198, 55 212 Z"
-                  fill="rgba(244, 114, 182, 0.14)"
-                />
-                <path
-                  d="M55 168 C220 112, 480 68, 785 30 L785 110 C480 132, 220 158, 55 196 Z"
-                  fill="rgba(16, 185, 129, 0.14)"
-                />
-                <path
-                  d="M55 174 C220 124, 480 86, 785 52 L785 88 C480 114, 220 144, 55 190 Z"
-                  fill="rgba(16, 185, 129, 0.24)"
-                />
-                <path
-                  d="M55 182 C220 134, 480 100, 785 70"
+                  d={chartModel.bands.medianPath}
                   fill="none"
                   stroke="#059669"
                   strokeWidth="1.8"
@@ -346,30 +346,17 @@ export default function DataBalita({
                   />
                 )}
 
-                {[
-                  ["0 bln", 55],
-                  ["2 bln", 118],
-                  ["4 bln", 181],
-                  ["6 bln", 244],
-                  ["8 bln", 307],
-                  ["10 bln", 370],
-                  ["12 bln", 433],
-                  ["14 bln", 496],
-                  ["16 bln", 559],
-                  ["18 bln", 622],
-                  ["20 bln", 685],
-                  ["22 bln", 748],
-                ].map(([label, x]) => (
+                {chartModel.xTicks.map((tick) => (
                   <text
-                    key={label}
-                    x={x}
+                    key={tick.label}
+                    x={tick.x}
                     y="230"
                     textAnchor="middle"
                     fontSize="10.5"
-                    fontWeight={activePt && label === activePt.age ? "800" : "600"}
-                    fill={activePt && label === activePt.age ? "#7d1d66" : "#64748b"}
+                    fontWeight={activePt && tick.label === activePt.age ? "800" : "600"}
+                    fill={activePt && tick.label === activePt.age ? "#7d1d66" : "#64748b"}
                   >
-                    {label}
+                    {tick.label}
                   </text>
                 ))}
 
@@ -424,7 +411,7 @@ export default function DataBalita({
           <article className="card">
             <div className="inline-title-row">
               <h2>Log kehadiran 12 bulan</h2>
-              <span>Tahun 2026</span>
+              <span>Tahun {currentYear}</span>
             </div>
 
             <div className="month-log-grid">
@@ -546,118 +533,37 @@ export default function DataBalita({
               </div>
 
               <div className="stack-col" style={{ gap: "11px" }}>
-                <div className="suplemen-card-item">
-                  <span
-                    className="card-title-icon"
-                    style={{ backgroundColor: "#fee2e2", color: "#b91c1c" }}
+                {supplementCards.map((card) => (
+                  <div
+                    key={card.id}
+                    className={`suplemen-card-item ${card.upcoming ? "is-upcoming" : ""}`}
                   >
-                    <Icon name="pill" size={15} />
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "8px",
-                        marginBottom: "3px",
-                      }}
+                    <span
+                      className="card-title-icon"
+                      style={{ backgroundColor: card.iconBg, color: card.iconColor }}
                     >
-                      <strong style={{ fontSize: "13.5px" }}>
-                        {ageMonths >= 12 ? "Vitamin A Merah" : "Vitamin A Biru"}
-                      </strong>
-                      <span className={`soft-pill ${hasVitA ? "is-green" : "is-plum"}`}>
-                        {hasVitA ? (
-                          <>
-                            <Icon name="check" size={11} strokeWidth={2.5} />
-                            Selesai
-                          </>
-                        ) : (
-                          "Belum Tercatat"
-                        )}
-                      </span>
+                      <Icon name={card.icon} size={15} />
+                    </span>
+                    <div style={{ flex: 1 }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "8px",
+                          marginBottom: "3px",
+                        }}
+                      >
+                        <strong style={{ fontSize: "13.5px" }}>{card.title}</strong>
+                        <span className={`soft-pill ${card.statusTone}`}>
+                          {card.done && <Icon name="check" size={11} strokeWidth={2.5} />}
+                          {card.statusText}
+                        </span>
+                      </div>
+                      <p style={{ fontSize: "12px", color: "#64748b" }}>{card.desc}</p>
                     </div>
-                    <p style={{ fontSize: "12px", color: "#64748b" }}>
-                      {hasVitA
-                        ? "Pemberian Vitamin A telah tercatat oleh kader posyandu."
-                        : "Akan otomatis berubah menjadi Selesai setelah kader mencatat Vitamin A."}
-                    </p>
                   </div>
-                </div>
-
-                <div className="suplemen-card-item">
-                  <span
-                    className="card-title-icon"
-                    style={{ backgroundColor: "#dcfce7", color: "#15803d" }}
-                  >
-                    <Icon name="droplet" size={15} />
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "8px",
-                        marginBottom: "3px",
-                      }}
-                    >
-                      <strong style={{ fontSize: "13.5px" }}>Obat Cacing Rutin</strong>
-                      <span className={`soft-pill ${hasObatCacing ? "is-green" : "is-plum"}`}>
-                        {hasObatCacing ? (
-                          <>
-                            <Icon name="check" size={11} strokeWidth={2.5} />
-                            Selesai
-                          </>
-                        ) : (
-                          "Belum Tercatat"
-                        )}
-                      </span>
-                    </div>
-                    <p style={{ fontSize: "12px", color: "#64748b" }}>
-                      {hasObatCacing
-                        ? "Pemberian obat cacing telah tercatat oleh kader posyandu."
-                        : "Akan terupdate otomatis bila kader menambahkan tindakan Obat Cacing."}
-                    </p>
-                  </div>
-                </div>
-
-                <div className={`suplemen-card-item ${!hasMr ? "is-upcoming" : ""}`}>
-                  <span
-                    className="card-title-icon"
-                    style={{ backgroundColor: "var(--plum-primary)", color: "#ffffff" }}
-                  >
-                    <Icon name="syringe" size={15} />
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "8px",
-                        marginBottom: "3px",
-                      }}
-                    >
-                      <strong style={{ fontSize: "13.5px" }}>Vaksin Campak-Rubella (MR)</strong>
-                      <span className={`soft-pill ${hasMr ? "is-green" : "is-plum"}`}>
-                        {hasMr ? (
-                          <>
-                            <Icon name="check" size={11} strokeWidth={2.5} />
-                            Selesai
-                          </>
-                        ) : (
-                          "Mendatang"
-                        )}
-                      </span>
-                    </div>
-                    <p style={{ fontSize: "12px", color: "#64748b" }}>
-                      {hasMr
-                        ? "Imunisasi Campak-Rubella (MR) telah tercatat dalam riwayat imunisasi."
-                        : "Menunggu pencatatan imunisasi MR dari kader pada sesi posyandu."}
-                    </p>
-                  </div>
-                </div>
+                ))}
               </div>
             </article>
           </section>

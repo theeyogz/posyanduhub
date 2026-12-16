@@ -25,7 +25,7 @@ export default function Profil({
 }) {
   const [motherForm, setMotherForm] = useState({
     name: user?.name || "",
-    noKontak: user?.no_kontak || "081234567890",
+    noKontak: user?.no_kontak || "",
     password: "",
   });
   const [profileSaved, setProfileSaved] = useState(false);
@@ -33,8 +33,8 @@ export default function Profil({
   const displayChildren = getChildOptionsForUser(toddlers, user);
   const [openChildId, setOpenChildId] = useState(null);
 
-  const displayName = user?.name || "Ibu Maria";
-  const avatarInitial = (displayName.replace("Ibu ", "").trim().charAt(0) || "M").toUpperCase();
+  const displayName = user?.name || "Ibu";
+  const avatarInitial = (displayName.replace("Ibu ", "").trim().charAt(0) || "I").toUpperCase();
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -59,7 +59,7 @@ export default function Profil({
         <div className="hero-left">
           <div className="hero-pill-badge">
             <Icon name="shield" size={14} />
-            <span>Akun Keluarga Terverifikasi &bull; RT {user?.no_rt || "03"}</span>
+            <span>Akun Keluarga Terverifikasi &bull; RT {user?.no_rt || "-"}</span>
           </div>
           <h1 className="hero-title">Profil &amp; Data Anak</h1>
           <p className="hero-subtitle">
@@ -181,10 +181,16 @@ export default function Profil({
                 </div>
               </div>
               <p className="card-subtext" style={{ marginBottom: "16px" }}>
-                Data KMS digital dikelola secara berkala bersama kader penimbang Posyandu Melati RW 03.
+                Data KMS digital dikelola secara berkala bersama kader Posyandu RW 03.
               </p>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "16px" }}>
+              <div
+                className={
+                  displayChildren.length > 2
+                    ? `profil-children-scroll${openChildId !== null ? " is-expanded" : ""}`
+                    : "profil-children-list"
+                }
+              >
                 {displayChildren.map((child) => {
                   const childTitle = child.nama_balita;
                   const ageMonths = calculateAgeMonths(child.tanggal_lahir);
@@ -271,7 +277,7 @@ export default function Profil({
                               </div>
                             </div>
                             <div className="mini-stat-tile">
-                              <span>Tinggi Badan (TB)</span>
+                              <span>{ageMonths < 24 ? "Panjang Badan (PB)" : "Tinggi Badan (TB)"}</span>
                               <strong>{latestGrowth?.tinggi_badan_cm || "-"}</strong>{" "}
                               {latestGrowth?.tinggi_badan_cm && <small>cm</small>}
                               <div style={{ fontSize: "11px", fontWeight: 700, color: "#059669" }}>

@@ -2,27 +2,19 @@ import { useState } from "react";
 import HeroHeader from "../../components/HeroHeader";
 import AppFooter from "../../components/AppFooter";
 import Icon from "../../components/Icon";
+import { MASTER_IMUNISASI_KIA_2025 } from "../../utils/kiaRules";
+import { APP_TODAY_ISO } from "../../utils/toddlerHelpers";
 import "../Dashboard.css";
 
-const MASTER_IMUNISASI = [
-  "Hepatitis B (HB-0)",
-  "BCG",
-  "Polio Tetes 1 (OPV 1)",
-  "DPT-HB-Hib 1",
-  "Polio Tetes 2 (OPV 2)",
-  "DPT-HB-Hib 2",
-  "Polio Tetes 3 (OPV 3)",
-  "DPT-HB-Hib 3",
-  "Polio Tetes 4 (OPV 4)",
-  "Polio Suntik (IPV 1)",
-  "Campak-Rubella (MR 1)",
-  "DPT-HB-Hib Lanjutan",
-  "Campak-Rubella Lanjutan (MR 2)",
-  "Vitamin A Kapsul Biru (100.000 IU)",
-  "Vitamin A Kapsul Merah (200.000 IU)",
-];
+const MASTER_IMUNISASI = MASTER_IMUNISASI_KIA_2025;
 
 const QUICK_SERVICES = ["Vitamin A", "Obat Cacing", "Edukasi MPASI"];
+
+function getDefaultTindakan(toddler, scheduleDateIso) {
+  if (!toddler?.tanggal_lahir) return "Timbang rutin";
+  const age = calculateAgeMonths(toddler.tanggal_lahir, scheduleDateIso || APP_TODAY_ISO);
+  return age < 6 ? "Timbang rutin, Konseling ASI Eksklusif" : "Timbang rutin, PMT Penyuluhan";
+}
 
 function calculateAgeMonths(birthDateStr, refDateStr) {
   if (!birthDateStr || !refDateStr) return 0;
@@ -153,6 +145,15 @@ export default function KaderCatat({
 }) {
   const [selectedScheduleId, setSelectedScheduleId] = useState(schedules[0]?.id_jadwal || "");
   const [selectedToddlerId, setSelectedToddlerId] = useState(toddlers[0]?.id_balita || "");
+
+  const effectiveScheduleId =
+    selectedScheduleId && schedules.some((s) => s.id_jadwal === Number(selectedScheduleId))
+      ? Number(selectedScheduleId)
+      : schedules[0]?.id_jadwal || "";
+  const effectiveToddlerId =
+    selectedToddlerId && toddlers.some((t) => t.id_balita === Number(selectedToddlerId))
+      ? Number(selectedToddlerId)
+      : toddlers[0]?.id_balita || "";
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState("semua");
   const [savedNotice, setSavedNotice] = useState("");
@@ -166,7 +167,7 @@ export default function KaderCatat({
 
   const currentRecord = growthRecords.find(
     (g) =>
-      g.id_jadwal === Number(selectedScheduleId) && g.id_balita === Number(selectedToddlerId)
+      g.id_jadwal === Number(effectiveScheduleId) && g.id_balita === Number(effectiveToddlerId)
   );
 
   const [growthForm, setGrowthForm] = useState({
@@ -174,18 +175,19 @@ export default function KaderCatat({
     berat_badan_kg: currentRecord?.berat_badan_kg || "",
     tinggi_badan_cm: currentRecord?.tinggi_badan_cm || "",
     tindakan_layanan:
-      currentRecord?.tindakan_layanan || "Timbang rutin, Pemberian PMT Biskuit Balita & Bubur Kacang Hijau",
+      currentRecord?.tindakan_layanan ||
+      getDefaultTindakan(toddlers[0], schedules[0]?.tanggal_kegiatan || APP_TODAY_ISO),
     catatan_kader: currentRecord?.catatan_kader || "",
   });
 
   const [immForm, setImmForm] = useState({
     nama_imunisasi: "",
-    tanggal_diberikan: schedules[0]?.tanggal_kegiatan || "2026-10-15",
+    tanggal_diberikan: schedules[0]?.tanggal_kegiatan || APP_TODAY_ISO,
     catatan_kipi: "",
   });
 
-  const activeSchedule = schedules.find((s) => s.id_jadwal === Number(selectedScheduleId));
-  const activeToddler = toddlers.find((t) => t.id_balita === Number(selectedToddlerId));
+  const activeSchedule = schedules.find((s) => s.id_jadwal === Number(effectiveScheduleId));
+  const activeToddler = toddlers.find((t) => t.id_balita === Number(effectiveToddlerId));
   const activeMother = users.find((u) => u.id_pengguna === activeToddler?.id_ibu);
 
   const autoEval = evaluateGrowth({
@@ -200,18 +202,22 @@ export default function KaderCatat({
     const existing = growthRecords.find(
       (g) => g.id_jadwal === Number(scheduleId) && g.id_balita === Number(toddlerId)
     );
+    const sch = schedules.find((s) => s.id_jadwal === Number(scheduleId));
+    const child = toddlers.find((t) => t.id_balita === Number(toddlerId));
     setGrowthForm({
       status_presensi: existing?.status_presensi || "Hadir",
       berat_badan_kg: existing?.berat_badan_kg || "",
       tinggi_badan_cm: existing?.tinggi_badan_cm || "",
-      tindakan_layanan: existing?.tindakan_layanan || "Timbang rutin, PMT",
+      tindakan_layanan:
+        existing?.tindakan_layanan ||
+        getDefaultTindakan(child, sch?.tanggal_kegiatan || APP_TODAY_ISO),
       catatan_kader: existing?.catatan_kader || "",
     });
   };
 
   const handleSelectSchedule = (scheduleId) => {
     setSelectedScheduleId(scheduleId);
-    syncGrowthForm(scheduleId, selectedToddlerId);
+    syncGrowthForm(scheduleId, effectiveToddlerId);
     const nextSch = schedules.find((s) => s.id_jadwal === Number(scheduleId));
     if (nextSch?.tanggal_kegiatan) {
       setImmForm((prev) => ({ ...prev, tanggal_diberikan: nextSch.tanggal_kegiatan }));
@@ -220,7 +226,10 @@ export default function KaderCatat({
 
   const handleSelectToddler = (toddlerId) => {
     setSelectedToddlerId(toddlerId);
-    syncGrowthForm(selectedScheduleId, toddlerId);
+    syncGrowthForm(effectiveScheduleId, toddlerId);
+    if (activeSchedule?.tanggal_kegiatan) {
+      setImmForm((prev) => ({ ...prev, tanggal_diberikan: activeSchedule.tanggal_kegiatan }));
+    }
     setIsEditing(true);
     setOpenPanels((prev) => ({ ...prev, input: true, tumbuh: true }));
   };
@@ -241,7 +250,7 @@ export default function KaderCatat({
 
   const getRecordForChild = (childId) =>
     growthRecords.find(
-      (g) => g.id_jadwal === Number(selectedScheduleId) && g.id_balita === childId
+      (g) => g.id_jadwal === Number(effectiveScheduleId) && g.id_balita === childId
     );
 
   const countAll = toddlers.length;
@@ -263,12 +272,12 @@ export default function KaderCatat({
 
   const handleSubmitAll = async (e) => {
     e.preventDefault();
-    if (!selectedScheduleId || !selectedToddlerId) return;
+    if (!effectiveScheduleId || !effectiveToddlerId) return;
 
     const isAbsen = growthForm.status_presensi === "Absen";
     await onSaveGrowth({
-      id_jadwal: Number(selectedScheduleId),
-      id_balita: Number(selectedToddlerId),
+      id_jadwal: Number(effectiveScheduleId),
+      id_balita: Number(effectiveToddlerId),
       status_presensi: growthForm.status_presensi,
       berat_badan_kg: isAbsen ? "" : growthForm.berat_badan_kg,
       tinggi_badan_cm: isAbsen ? "" : growthForm.tinggi_badan_cm,
@@ -280,8 +289,8 @@ export default function KaderCatat({
 
     if (immForm.nama_imunisasi) {
       await onAddImmunization({
-        id_balita: Number(selectedToddlerId),
-        id_jadwal: Number(selectedScheduleId) || null,
+        id_balita: Number(effectiveToddlerId),
+        id_jadwal: Number(effectiveScheduleId) || null,
         ...immForm,
       });
       setImmForm((prev) => ({ ...prev, nama_imunisasi: "", catatan_kipi: "" }));
@@ -293,7 +302,7 @@ export default function KaderCatat({
   };
 
   const childImmunizations = immunizations.filter(
-    (im) => im.id_balita === Number(selectedToddlerId)
+    (im) => im.id_balita === Number(effectiveToddlerId)
   );
 
   return (
@@ -335,14 +344,18 @@ export default function KaderCatat({
           <select
             className="select-input"
             style={{ maxWidth: "420px" }}
-            value={selectedScheduleId}
+            value={effectiveScheduleId}
             onChange={(e) => handleSelectSchedule(Number(e.target.value))}
           >
-            {schedules.map((sch) => (
-              <option key={sch.id_jadwal} value={sch.id_jadwal}>
-                {sch.nama_kegiatan} ({sch.tanggal_label} &bull; {sch.nama_lokasi})
-              </option>
-            ))}
+            {schedules.length === 0 ? (
+              <option value="">-- Belum ada jadwal posyandu --</option>
+            ) : (
+              schedules.map((sch) => (
+                <option key={sch.id_jadwal} value={sch.id_jadwal}>
+                  {sch.nama_kegiatan} ({sch.tanggal_label} &bull; {sch.nama_lokasi})
+                </option>
+              ))
+            )}
           </select>
         </article>
 
@@ -440,7 +453,7 @@ export default function KaderCatat({
                       const isSelected = isEditing && child.id_balita === Number(selectedToddlerId);
                       const age = calculateAgeMonths(
                         child.tanggal_lahir,
-                        activeSchedule?.tanggal_kegiatan || "2026-10-15"
+                        activeSchedule?.tanggal_kegiatan || APP_TODAY_ISO
                       );
                       return (
                         <tr key={child.id_balita} className={isSelected ? "is-selected-row" : ""}>
@@ -658,9 +671,7 @@ export default function KaderCatat({
                         HASIL PERHITUNGAN OTOMATIS KMS
                       </span>
                       <span className="soft-pill is-yellow">
-                        {autoEval.status === "Naik" || autoEval.status === "Baru"
-                          ? "Normal"
-                          : autoEval.status}
+                        {autoEval.status}
                       </span>
                     </div>
 
@@ -668,28 +679,35 @@ export default function KaderCatat({
                       <div className="auto-calc-item">
                         <span>Target KBM ({autoEval.ageMonths} bln)</span>
                         <strong>
-                          {autoEval.targetKbm !== null ? `${autoEval.targetKbm} gram` : "200 gram"}
+                          {autoEval.targetKbm !== null ? `${autoEval.targetKbm} gram` : "-"}
                         </strong>
                       </div>
                       <div className="auto-calc-item">
                         <span>BB Kunjungan Lalu</span>
                         <strong>
-                          {autoEval.prevWeight !== null ? `${autoEval.prevWeight} kg` : "9.4 kg"}
+                          {autoEval.prevWeight !== null ? `${autoEval.prevWeight} kg` : "Belum ada"}
                         </strong>
                       </div>
                       <div className="auto-calc-item">
                         <span>Selisih Kenaikan</span>
-                        <strong className="is-green">
+                        <strong
+                          className={
+                            autoEval.deltaGram !== null &&
+                            autoEval.targetKbm !== null &&
+                            autoEval.deltaGram >= autoEval.targetKbm
+                              ? "is-green"
+                              : ""
+                          }
+                        >
                           {autoEval.deltaGram !== null
                             ? `${autoEval.deltaGram > 0 ? "+" : ""}${autoEval.deltaGram} gr`
-                            : "+400 gr"}
+                            : "-"}
                         </strong>
                       </div>
                     </div>
 
                     <p className="auto-calc-note">
-                      {autoEval.note ||
-                        "Status N: Kenaikan Berat Badan Memenuhi KBM (+400 gr dari target minimal 200 gr)."}
+                      {autoEval.note || "Masukkan berat badan untuk menghitung status otomatis."}
                     </p>
                   </div>
                 </div>

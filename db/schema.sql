@@ -105,3 +105,13 @@ CREATE TABLE IF NOT EXISTS riwayat_imunisasi (
 );
 
 CREATE INDEX IF NOT EXISTS idx_imunisasi_id_balita ON riwayat_imunisasi(id_balita);
+
+CREATE TABLE IF NOT EXISTS ceklist_bawaan (
+  id_balita        INTEGER     NOT NULL REFERENCES balita(id_balita) ON DELETE CASCADE,
+  kode_item        VARCHAR(60) NOT NULL,
+  sudah_siap       BOOLEAN     NOT NULL DEFAULT FALSE,
+  diperbarui_pada  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (id_balita, kode_item)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ceklist_id_balita ON ceklist_bawaan(id_balita);

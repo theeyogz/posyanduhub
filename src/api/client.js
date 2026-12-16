@@ -29,10 +29,6 @@ async function requestJson(url, options = {}) {
   }
 }
 
-export function isFallbackEligible(res) {
-  return Boolean(res?.offline || res?.code === "DATABASE_NOT_CONFIGURED");
-}
-
 export const api = {
   health: () => requestJson("/api/health"),
   bootstrap: () => requestJson("/api/bootstrap"),
@@ -93,5 +89,10 @@ export const api = {
   deleteImmunization: (id) =>
     requestJson(`/api/immunizations/${id}`, {
       method: "DELETE",
+    }),
+  saveChecklist: (payload) =>
+    requestJson("/api/checklist", {
+      method: "PUT",
+      body: JSON.stringify(payload),
     }),
 };

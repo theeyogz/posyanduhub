@@ -167,8 +167,8 @@ export default function Login({ onLogin }) {
         {forgotMsg && (
           <div className="auth-info-notice">
             <span>
-              Hubungi Ketua Kader RW 03 atau Sie Kesehatan (<strong>0812-3456-7890</strong>) untuk
-              reset kata sandi / PIN keamanan akun Anda.
+              Hubungi <strong>Ketua Kader / Sie Kesehatan RW 03</strong> di Balai Pertemuan RW 03
+              untuk reset kata sandi / PIN keamanan akun Anda.
             </span>
           </div>
         )}
