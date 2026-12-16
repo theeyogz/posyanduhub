@@ -241,28 +241,46 @@ export default function App() {
     return currentUser.role === "kader" ? "kader-beranda" : "beranda";
   });
 
+  const applyBootstrapSnapshot = (res) => {
+    if (!res?.ok) return;
+    if (Array.isArray(res.users)) {
+      setUsers(res.users);
+      localStorage.setItem("posyandu_users", JSON.stringify(res.users));
+      setCurrentUser((prev) => {
+        if (!prev) return null;
+        const refreshed =
+          res.users.find((u) => u.id_pengguna === prev.id_pengguna) ||
+          res.users.find((u) => u.no_kontak === prev.no_kontak);
+        if (refreshed) {
+          localStorage.setItem("posyandu_current_user", JSON.stringify(refreshed));
+          return refreshed;
+        }
+        return prev;
+      });
+    }
+    if (Array.isArray(res.toddlers)) {
+      setToddlers(res.toddlers);
+      localStorage.setItem("posyandu_toddlers", JSON.stringify(res.toddlers));
+    }
+    if (Array.isArray(res.schedules)) {
+      setSchedules(res.schedules);
+      localStorage.setItem("posyandu_schedules", JSON.stringify(res.schedules));
+    }
+    if (Array.isArray(res.growthRecords)) {
+      setGrowthRecords(res.growthRecords);
+      localStorage.setItem("posyandu_growth", JSON.stringify(res.growthRecords));
+    }
+    if (Array.isArray(res.immunizations)) {
+      setImmunizations(res.immunizations);
+      localStorage.setItem("posyandu_immunizations", JSON.stringify(res.immunizations));
+    }
+  };
+
   useEffect(() => {
     let active = true;
     api.bootstrap().then((res) => {
       if (!active || !res.ok) return;
-      if (Array.isArray(res.users)) {
-        setUsers(res.users);
-        setCurrentUser((prev) => {
-          if (!prev) return null;
-          const refreshed =
-            res.users.find((u) => u.id_pengguna === prev.id_pengguna) ||
-            res.users.find((u) => u.no_kontak === prev.no_kontak);
-          if (refreshed) {
-            localStorage.setItem("posyandu_current_user", JSON.stringify(refreshed));
-            return refreshed;
-          }
-          return prev;
-        });
-      }
-      if (Array.isArray(res.toddlers)) setToddlers(res.toddlers);
-      if (Array.isArray(res.schedules)) setSchedules(res.schedules);
-      if (Array.isArray(res.growthRecords)) setGrowthRecords(res.growthRecords);
-      if (Array.isArray(res.immunizations)) setImmunizations(res.immunizations);
+      applyBootstrapSnapshot(res);
     });
     return () => {
       active = false;
@@ -271,17 +289,12 @@ export default function App() {
 
   const refreshFromBackend = async () => {
     const snap = await api.bootstrap();
-    if (!snap.ok) return;
-    if (Array.isArray(snap.users)) setUsers(snap.users);
-    if (Array.isArray(snap.toddlers)) setToddlers(snap.toddlers);
-    if (Array.isArray(snap.schedules)) setSchedules(snap.schedules);
-    if (Array.isArray(snap.growthRecords)) setGrowthRecords(snap.growthRecords);
-    if (Array.isArray(snap.immunizations)) setImmunizations(snap.immunizations);
+    applyBootstrapSnapshot(snap);
   };
 
-  const handleLogin = async ({ noKontak, password }) => {
+  const handleLogin = async ({ noKontak, password, portalMode }) => {
     const cleanedPhone = noKontak.replace(/\s+/g, "").trim();
-    const apiRes = await api.login({ noKontak: cleanedPhone, password });
+    const apiRes = await api.login({ noKontak: cleanedPhone, password, portalMode });
 
     if (!isFallbackEligible(apiRes)) {
       if (!apiRes.ok) {
@@ -304,6 +317,15 @@ export default function App() {
     }
     if (foundUser.password !== password) {
       return { ok: false, error: "Kata sandi salah." };
+    }
+    if (portalMode && foundUser.role !== portalMode) {
+      return {
+        ok: false,
+        error:
+          portalMode === "kader"
+            ? "Akun ini terdaftar sebagai Orang Tua. Silakan pindah ke tab Orang Tua untuk masuk."
+            : "Akun ini terdaftar sebagai Kader. Silakan pindah ke tab Kader untuk masuk.",
+      };
     }
 
     setCurrentUser(foundUser);

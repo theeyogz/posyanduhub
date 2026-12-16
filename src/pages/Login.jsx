@@ -24,7 +24,7 @@ export default function Login({ onLogin }) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const result = await onLogin?.(formData);
+      const result = await onLogin?.({ ...formData, portalMode });
       if (result && !result.ok) {
         setError(result.error);
       }

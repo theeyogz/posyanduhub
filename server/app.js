@@ -277,6 +277,7 @@ app.post(
       .replace(/\s+/g, "")
       .trim();
     const password = String(req.body?.password || "");
+    const portalMode = String(req.body?.portalMode || "").trim();
 
     if (!cleanedPhone || !password) {
       return res
@@ -301,6 +302,16 @@ app.post(
     const found = rows[0];
     if (!verifyPassword(password, found.password_hash)) {
       return res.status(401).json({ ok: false, error: "Kata sandi salah." });
+    }
+
+    if ((portalMode === "ibu" || portalMode === "kader") && found.role !== portalMode) {
+      return res.status(403).json({
+        ok: false,
+        error:
+          portalMode === "kader"
+            ? "Akun ini terdaftar sebagai Orang Tua. Silakan pindah ke tab Orang Tua untuk masuk."
+            : "Akun ini terdaftar sebagai Kader. Silakan pindah ke tab Kader untuk masuk.",
+      });
     }
 
     return res.json({

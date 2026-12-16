@@ -128,7 +128,7 @@ export default function Jadwal({
 }) {
   const monthsData = buildMonthsList(schedules);
   const nextSchedule = getNextConfirmedSchedule(schedules);
-  const defaultDateKey = nextSchedule?.tanggal_kegiatan || "2026-10-15";
+  const defaultDateKey = nextSchedule?.tanggal_kegiatan || APP_TODAY_ISO;
 
   const [selectedKey, setSelectedKey] = useState(defaultDateKey);
   const [monthKey, setMonthKey] = useState(defaultDateKey.slice(0, 7));

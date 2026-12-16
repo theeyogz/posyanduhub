@@ -158,6 +158,7 @@ export function getNextConfirmedSchedule(schedules = []) {
   const sorted = [...schedules].sort((a, b) =>
     (a.tanggal_kegiatan || "").localeCompare(b.tanggal_kegiatan || "")
   );
+
   const upcomingConfirmed = sorted.find(
     (s) =>
       s.status_penetapan === "Dikonfirmasi" &&
@@ -165,8 +166,13 @@ export function getNextConfirmedSchedule(schedules = []) {
       (s.tanggal_kegiatan || "") >= APP_TODAY_ISO
   );
   if (upcomingConfirmed) return upcomingConfirmed;
-  const anyConfirmed = sorted.find((s) => s.status_penetapan === "Dikonfirmasi");
-  return anyConfirmed || sorted[0];
+
+  const upcomingAny = sorted.find(
+    (s) => s.status_hari_h !== "Selesai" && (s.tanggal_kegiatan || "") >= APP_TODAY_ISO
+  );
+  if (upcomingAny) return upcomingAny;
+
+  return sorted[sorted.length - 1];
 }
 
 export function getChildOptionsForUser(toddlers = [], user) {
@@ -174,10 +180,10 @@ export function getChildOptionsForUser(toddlers = [], user) {
   if (userToddlers.length > 0) return userToddlers;
   return [
     {
-      id_balita: 1,
-      nama_balita: "Adek Budi",
-      nik: "3578000000000001",
-      tanggal_lahir: "2025-08-15",
+      id_balita: 0,
+      nama_balita: "Memuat data balita...",
+      nik: "",
+      tanggal_lahir: "",
       jenis_kelamin: "L",
     },
   ];

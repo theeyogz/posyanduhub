@@ -2,7 +2,7 @@ import { useState } from "react";
 import HeroHeader from "../../components/HeroHeader";
 import AppFooter from "../../components/AppFooter";
 import Icon from "../../components/Icon";
-import { getDateBadgeParts } from "../../utils/toddlerHelpers";
+import { getDateBadgeParts, getNextConfirmedSchedule } from "../../utils/toddlerHelpers";
 import "../Dashboard.css";
 
 const HARI_H_OPTIONS = ["Belum dibuka", "Dibuka", "Ditunda", "Selesai"];
@@ -25,8 +25,7 @@ export default function KaderBeranda({
   onNavigate,
   onLogout,
 }) {
-  const activeSchedule =
-    schedules.find((s) => s.status_penetapan === "Dikonfirmasi") || schedules[0];
+  const activeSchedule = getNextConfirmedSchedule(schedules);
 
   const [delayTime, setDelayTime] = useState(activeSchedule?.perkiraan_buka_baru || "09.00");
   const [delayReason, setDelayReason] = useState(activeSchedule?.keterangan_status || "");
